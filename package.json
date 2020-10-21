@@ -8,8 +8,15 @@
     "coverage": "nyc --reporter=lcov --reporter=text-summary npm run test",
     "lint": "npx standard ./src --fix"
   },
-  "keywords": [],
-  "author": "",
+  "keywords": [
+    "http",
+    "logging",
+    "express"
+  ],
+  "repository": {
+    "url": "https://github.com/advtr-oss/haro.git"
+  },
+  "author": "Harry Wright",
   "license": "ISC",
   "dependencies": {
     "cls-hooked": "^4.2.2",
