@@ -1,8 +1,11 @@
 const Server = require('./lib/server')
-const tracer = require('./lib/middleware/trace')
+
+const plugins = ['trace', 'morgan']
+const middleware = {}
+for (let i = 0; i < plugins.length; i++) {
+  middleware[plugins[i]] = require(`./lib/middleware/${plugins[i]}`)
+}
 
 module.exports = new Server()
 
-module.exports.middleware = Object.assign({}, {
-  tracer
-})
+module.exports.middleware = Object.assign({}, middleware)
