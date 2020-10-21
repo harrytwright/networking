@@ -1,3 +1,5 @@
+const format = require('util').format
+
 const chai = require('chai')
 const chaiHttp = require('chai-http')
 
@@ -9,6 +11,10 @@ chai.use(chaiHttp);
 
 const server = require('../index')
 const { trace, morgan } = server.middleware
+
+process.on('log', (level, namespace, ctx, message, ...args) => {
+  if (level === 'warn' || level === 'error') process.emitWarning(format(message, args), ctx)
+})
 
 describe('networking', function () {
 
