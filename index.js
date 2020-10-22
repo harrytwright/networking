@@ -8,4 +8,6 @@ for (let i = 0; i < plugins.length; i++) {
 
 module.exports = new Server()
 
+module.exports.STATES = Server.STATES
+
 module.exports.middleware = Object.assign({}, middleware)

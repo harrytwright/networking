@@ -4,7 +4,7 @@
   "description": "Networking tools",
   "main": "./index.js",
   "scripts": {
-    "test": "mocha --check-leaks --reporter spec --bail",
+    "test": "mocha --recursive ./test --check-leaks --reporter spec --bail",
     "coverage": "nyc --reporter=lcov --reporter=text-summary npm run test",
     "lint": "npx standard ./src --fix"
   },
