@@ -29,7 +29,7 @@ describe('server.listen', function () {
 
   describe('passing pre-set port', function () {
     it('should not throw an error', function (done) {
-      server.listen(_app, 3000).then((s) => {
+      server.listen(_app, 3001).then((s) => {
         expect(s).to.not.be.null
         server._close(done)
       }).catch((err) => {
