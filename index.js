@@ -14,9 +14,9 @@
 
 // const Server = require()
 
-// process.on('log', function () {
-//   console.log(...arguments)
-// })
+process.on('log', function () {
+  console.log(...arguments)
+})
 //
 // const networking = require('./lib')
 // networking.shutdown()
@@ -30,11 +30,16 @@
 // //   );
 // // })
 
-const Closer = require('./lib/closer')
-
-const closer = new Closer(function (done) {
+// const Closure = require('./lib/closure')
+const networking = require('./lib')
+networking.closure(function (done) {
   setTimeout(done, 30000)
 })
-closer.run((err) => {
-  console.log(err)
-})
+networking.shutdown()
+
+// const closer = new Closer(function (done) {
+//   setTimeout(done, 30000)
+// })
+// closer.run((err) => {
+//   console.log(err)
+// })
