@@ -20,26 +20,35 @@ $ npm install git+https://github.com/advtr-oss/haro.git
 ### Roadmap
 
 - [ ] Better closing
-    - [ ] exiting out should be optional, with a callback being passed to if required
-    - [ ] error handling baked in i.e `uncaughtException` etc
+    - [X] exiting out should be optional, with a callback being passed to if required [`@see`](#fccb2b)
+    - [ ] ~~error handling baked in i.e `uncaughtException` etc~~
+    > Should not watch this, a very bad idea.
+    - [ ] Graceful-shutdown of the sever should race a timeout, to know if we need to force destroy
+    - [ ] Forceful-shutdown doesn't work 100%, will shutdown but isn't really required as `Closure` have a timeout, so does `Server.prototype.close` _May not be required_
 - [ ] Better listening
-    - [ ] Stop any sever listening from causing .catch to be called
-    - [ ] Server to be more like a client/connection itself
-
+    - [X] Stop any sever listening from causing .catch to be called
+    - [X] Server to be more like a client/connection itself
+    - [ ] Maybe some basic error handling
+        - [ ] Retrying
+        - [ ] Better error messages
+ - [ ] Documentation
+    - [ ] Code
+    - [ ] Readme.md
+    
 i.e: 
 ```javascript
 const express = require('express')
-const networking = require('./index')
+const networking = require('./lib/index')
 
 const app = express();
 ...
 
-networking.listen(app, 3000).then((network) => {
+networking.listen(app, 3000).then((server) => {
   ...
 })
 
 ...
-networking.shutdown((err) => {
+networking.close((err) => {
   ...
 })
 ```

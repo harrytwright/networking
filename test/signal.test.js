@@ -8,7 +8,11 @@ const SignalWatcher = require('../lib/signal')
 
 describe('signal', function () {
 
-  let _process, watcher;
+  /**
+   * @type {SignalWatcher|undefined}
+   * */
+  let watcher;
+  let _process;
 
   before(function () {
     _process = process
@@ -34,7 +38,7 @@ describe('signal', function () {
   })
 
   afterEach(function () {
-    watcher?.unlisten()
+    if (watcher && watcher.listening) watcher.unlisten()
   })
 
   describe('listening to custom signals', function () {
