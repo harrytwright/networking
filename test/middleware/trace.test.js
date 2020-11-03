@@ -25,6 +25,10 @@ describe('tracer', function () {
     expect(res).to.have.header('X-SESSION-TOKEN', '1234567890-')
   });
 
+  it('should return null for out of context', function () {
+    expect(trace.id()).to.be.undefined
+  })
+
 });
 
 function createServer(fn, plugins) {

@@ -1,5 +1,3 @@
-const format = require('util').format
-
 const chai = require('chai')
 const chaiHttp = require('chai-http')
 
@@ -56,15 +54,43 @@ describe('morgan', function () {
     expect(logger.records[0][1].trace).to.be.equal('1234567890-')
   });
 
+  it('should log query params', async function () {
+    // No need to use server here since this is just for morgan
+    const _app = createServer((req, res, next) => {
+      return res.status(200).send('Response')
+    }, [ trace, morgan(logger) ])
+
+    await chai.request(_app).get('/?input=h&location=1,-1')
+    expect(logger.records).to.have.length(1)
+    expect(logger.records[0][1].query.input).to.be.equal('h')
+  })
+
+  it('should log params', async function () {
+    const _app = createServer((req, res, next) => {
+      return res.status(200).send('Response')
+    }, [ trace, morgan(logger) ], '/search/:location')
+
+    await chai.request(_app).get('/test/search/halifax')
+    expect(logger.records).to.have.length(1)
+    expect(logger.records[0][1].params.location).to.be.equal('halifax')
+  })
 });
 
-function createServer(fn, plugins) {
+function createServer(fn, plugins, route) {
   const app = express()
   if (plugins) {
     plugins.forEach((plugin) => {
       app.use(plugin)
     })
   }
-  app.use(fn)
+
+  if (route) {
+    let router = express.Router()
+    router.get(route, fn)
+    app.use('/test', router)
+  } else {
+    app.use(fn)
+  }
+
   return app
 }
