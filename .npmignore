@@ -50,3 +50,7 @@ renovate.json
 .travis.yml
 webpack.config.js
 webpack.base.config.js
+
+# Custom ignores
+.github
+test/
