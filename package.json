@@ -6,9 +6,9 @@
   "scripts": {
     "test": "mocha --check-leaks --bail",
     "coverage": "nyc --reporter=lcov --reporter=text-summary npm run test",
-    "lint": "standard ./lib --fix",
+    "lint": "./node_modules/.bin/standard ./lib --fix",
     "type": "bash ./scripts/types.sh",
-    "prepublishOnly": "npm run type && npm run lint && npm audit",
+    "prepublishOnly": "npm run lint && npm run type && npm audit",
     "postpublish": "bash ./scripts/post.types.sh"
   },
   "keywords": [
