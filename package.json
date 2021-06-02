@@ -22,14 +22,12 @@
   "author": "Harry Wright",
   "license": "ISC",
   "dependencies": {
-    "cls-hooked": "^4.2.2",
+    "cls-rtracer": "^2.6.0",
     "delay": "^4.4.0",
     "nanoid": "^3.1.20",
     "on-finished": "^2.3.0",
     "on-headers": "^1.0.2",
-    "semver": "^7.3.4",
-    "tracer-cls": "npm:cls-rtracer@^1.4.1",
-    "tracer-node": "npm:cls-rtracer@^2.4.0"
+    "semver": "^7.3.4"
   },
   "mocha": {
     "recursive": true,
@@ -37,8 +35,8 @@
     "ui": "bdd"
   },
   "devDependencies": {
-    "@types/node": "^15.6.1",
     "@types/express": "^4.17.12",
+    "@types/node": "^15.6.1",
     "chai": "^4.2.0",
     "chai-http": "^4.3.0",
     "chai-match": "^1.1.1",
@@ -52,6 +50,6 @@
     "typescript": "^4.3.2"
   },
   "engines": {
-    "node": ">=10"
+    "node": ">=12.17.0"
   }
 }
