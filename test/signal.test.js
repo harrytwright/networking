@@ -4,7 +4,7 @@ const chai = require('chai')
 
 const expect = chai.expect
 
-const SignalWatcher = require('../lib/signal')
+const { SignalWatcher } = require('../lib/signal')
 
 describe('signal', function () {
 

@@ -9,7 +9,7 @@ const sinon = require('sinon')
 
 const expect = chai.expect
 
-const Server = require('../lib/server')
+const { Server } = require('../lib/server')
 
 describe('server', function () {
 

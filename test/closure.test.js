@@ -8,7 +8,7 @@ chai.use(require('chai-match'))
 
 const expect = chai.expect
 
-const Closure = require('../lib/closure')
+const { Closure } = require('../lib/closure')
 
 describe('closure', function () {
   describe('timeout', function () {

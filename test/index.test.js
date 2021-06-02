@@ -10,8 +10,7 @@ const sinon = require('sinon')
 
 const expect = chai.expect
 
-const networking = require('../lib/index')
-const Networking = networking.Networking
+const { Networking } = require('../lib/networking')
 
 describe('networking', function () {
   describe('default server', function () {

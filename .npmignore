@@ -54,3 +54,5 @@ webpack.base.config.js
 # Custom ignores
 .github
 test/
+tmp.package.json
+scripts/
