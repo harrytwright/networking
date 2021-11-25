@@ -30,6 +30,9 @@
     "reporter": "dot",
     "ui": "bdd"
   },
+  "standard": {
+    "env": ["mocha"]
+  },
   "devDependencies": {
     "@types/express": "^4.17.13",
     "@types/node": "^16.10.3",

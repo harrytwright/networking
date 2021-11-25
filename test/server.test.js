@@ -209,7 +209,13 @@ describe('server', function () {
 
     describe('handling sockets', function () {
       describe('stop accepting new connections', function () {
+        // Seemed to cause a crash if not set high
+        this.timeout(5000)
+
         it('should close and throw ECONNREFUSED', async function () {
+          // Seemed to cause a crash if not set high
+          this.timeout(5000)
+
           const listener = (req, res) => {
             res.end('ok')
           }

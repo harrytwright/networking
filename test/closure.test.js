@@ -80,8 +80,32 @@ describe('closure', function () {
         })
       })
 
+      describe('gh0003', function () {
+        it('should not throw an error w/ var', function (done) {
+          var closure = new Closure(function (done) {
+            done()
+          })
+
+          closure.run((err) => {
+            expect(err).to.be.undefined
+            done()
+          })
+        })
+
+        it('should pass with var, let, const', function (done) {
+          var closure = new Closure(function (done) {
+            process.nextTick(() => done())
+          })
+
+          closure.run((err) => {
+            expect(err).to.be.undefined
+            done()
+          })
+        })
+      })
+
       describe('with an error', function () {
-        it('should emit a signle error', function (done) {
+        it('should emit a single error', function (done) {
           var closure = new Closure(function (done) {
             done(new Error('fail'))
           })
