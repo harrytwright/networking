@@ -124,5 +124,5 @@ dist
 .yarn/build-state.yml
 .pnp.*
 
-*.d.ts
-tmp.package.json
+# User Added
+build

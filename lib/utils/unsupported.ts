@@ -1,24 +1,29 @@
-const semver = require('semver')
+import { satisfies } from 'semver'
+
 const supported = require('../../package.json').engines.node
 
 /**
- * @typedef {Object} UnsupportedVersion
+ * @typedef {Object} CheckedVersion
  *
  * @property {string} version
  * @property {Boolean} unsupported
  * */
+interface CheckedVersion {
+  version: string
+  unsupported: boolean
+}
 
 /**
  * Check supplied version satisfies the request version
  *
  * @param {string} version
- * @returns {UnsupportedVersion}
+ * @returns {CheckedVersion}
  * */
-const checkVersion = exports.checkVersion = version => {
+export function checkVersion (version: string): CheckedVersion {
   const versionNoPrerelease = version.replace(/-.*$/, '')
   return {
     version: versionNoPrerelease,
-    unsupported: !semver.satisfies(versionNoPrerelease, supported)
+    unsupported: !satisfies(versionNoPrerelease, supported)
   }
 }
 
@@ -27,7 +32,7 @@ const checkVersion = exports.checkVersion = version => {
  *
  * @return {Boolean}
  * */
-exports.checkForUnsupportedNode = () => {
+export function checkForUnsupportedNode (): boolean  {
   const nodejs = checkVersion(process.version)
   return nodejs.unsupported
 }

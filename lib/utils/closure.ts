@@ -1,33 +1,39 @@
 /**
- * Closer is a similar stripped version of runnable from
+ * Closer is a similar-stripped version of runnable from
  * mocha. This turns any shutdown functions into easier
- * to run `closer` functions, that will timeout, and also
+ * to run `closer` functions, that will time-out, and also
  * wait for their closure to finish if working with
  * some sort of client library
  *
- * Probably overkill but will removed or strip if needed
+ * Probably overkill but will be removed or strip if needed
  *
  * @see https://github.com/mochajs/mocha/blob/master/lib/runnable.js
  * */
+import { JSErrorCallback } from "../types/callback";
+import { Optional } from "../types/optional";
 
-const STATE = {
+enum STATE {
   /**
    * Value of `state` prop when a `Runnable` has failed
    */
-  FAILED: 'failed',
+  FAILED = 'failed',
   /**
    * Value of `state` prop when a `Runnable` has passed
    */
-  PASSED: 'passed',
+  PASSED ='passed',
   /**
    * Waiting to be run
    * */
-  WAITING: 'waiting',
+  WAITING = 'waiting',
   /**
    * The closure is running
    * */
-  RUNNING: 'running'
+  RUNNING = 'running'
 }
+
+export type ClosureFunction =
+  ((this: Closure) => void | Promise<void>) |
+  ((this: Closure, done: (err?: Error) => void) => void)
 
 /**
  * Create a closure to handle any closing requests
@@ -37,12 +43,33 @@ const STATE = {
  * @package
  * @class
  * */
-class Closure {
-  constructor (fn) {
+export class Closure {
+
+  static STATE = STATE
+
+  #timeout: number
+
+  #timer?: NodeJS.Timer
+
+  #callback?: JSErrorCallback
+
+  #duration?: number
+
+  private readonly fn: ClosureFunction
+
+  private readonly async: boolean
+
+  private readonly sync: boolean
+
+  public timedOut: boolean
+
+  public state: STATE
+
+  constructor (fn: ClosureFunction) {
     this.fn = fn
-    this.async = fn && fn.length
+    this.async = !!(fn && fn.length)
     this.sync = !this.async
-    this._timeout = 1000
+    this.#timeout = 1000
 
     this.timedOut = false
     this.state = STATE.WAITING
@@ -91,16 +118,19 @@ class Closure {
    *
    * @returns {Closure|number}
    * */
-  timeout (ms) {
+  timeout(): number
+  timeout(ms: number): Closure
+  timeout (ms?: number): number | Closure {
     if (!arguments.length) {
-      return this._timeout
+      return this.#timeout
     }
 
-    this._timeout = ms
+    this.#timeout = ms!
 
-    if (this.timer) {
+    if (this.#timer) {
       this.resetTimeout()
     }
+
     return this
   }
 
@@ -109,8 +139,8 @@ class Closure {
    *
    * @private
    */
-  clearTimeout () {
-    clearTimeout(this.timer)
+  private clearTimeout () {
+    clearTimeout(this.#timer)
   }
 
   /**
@@ -118,19 +148,21 @@ class Closure {
    *
    * @private
    */
-  resetTimeout () {
+  private resetTimeout () {
     const self = this
     const ms = this.timeout()
 
     if (ms === 0) {
       return
     }
+
     this.clearTimeout()
-    this.timer = setTimeout(function () {
+    this.#timer = setTimeout(function () {
       if (self.timeout() === 0) {
         return
       }
-      self.callback(self._timeoutError(ms))
+
+      self.#callback && self.#callback(self._timeoutError(ms))
       self.timedOut = true
     }, ms)
   }
@@ -140,17 +172,17 @@ class Closure {
    *
    * @param {Function} fn
    * */
-  run (fn) {
-    const self = this
+  run (fn: JSErrorCallback) {
+    const self: Closure = this
     const start = new Date()
-    let finished
+    let finished: boolean
 
-    // There is a chance that the server may hang but the closures have already ran
+    // There is a chance that the server may hang but the closures have already run so
     // no need to run them again
     if (this.hasRan() || this.state === STATE.RUNNING) return fn()
     this.state = STATE.RUNNING
 
-    function done (err) {
+    function done (err?: Optional<Error>) {
       const ms = self.timeout()
       if (self.timedOut) {
         return
@@ -161,17 +193,17 @@ class Closure {
       }
 
       self.clearTimeout()
-      self.duration = new Date() - start
+      self.#duration = new Date().valueOf() - start.valueOf()
       finished = true
-      if (!err && self.duration > ms && ms > 0) {
+      if (!err && self.#duration > ms && ms > 0) {
         err = self._timeoutError(ms)
       }
 
       self.state = err ? STATE.FAILED : STATE.PASSED
-      fn(err)
+      fn(err ?? undefined)
     }
 
-    this.callback = done
+    this.#callback = done
 
     if (this.async) {
       this.resetTimeout()
@@ -179,7 +211,7 @@ class Closure {
       try {
         callFnAsync(this.fn)
       } catch (err) {
-        done(err)
+        done(err as Error)
       }
 
       return
@@ -188,11 +220,11 @@ class Closure {
     try {
       callFn(this.fn)
     } catch (err) {
-      done(err)
+      done(err as Error)
     }
 
-    function callFn (fn) {
-      const result = fn.call(self)
+    function callFn (fn: ClosureFunction) {
+      const result = (fn as ((this: Closure) => void | Promise<void>)).call(self)
       if (result && typeof result.then === 'function') {
         self.resetTimeout()
         result.then(() => {
@@ -204,9 +236,9 @@ class Closure {
       }
     }
 
-    function callFnAsync (fn) {
+    function callFnAsync (fn: ClosureFunction) {
       // eslint-disable-next-line
-      var result = fn.call(self, function (err) {
+      var result = (fn as ((this: Closure, done: (err?: Error) => void) => void | Promise<unknown>)).call(self, function (err) {
         if (err) return done(err)
 
         if (result && typeof result.then === 'function') {
@@ -227,7 +259,7 @@ class Closure {
    * @returns {Error} a "timeout" error
    * @private
    */
-  _timeoutError (ms) {
+  _timeoutError (ms: number): Error {
     const msg = 'Timeout of ' +
       ms +
       'ms exceeded. For async hooks, ensure "done()" is called; if returning a Promise, ensure it resolves.'
