@@ -1,15 +1,11 @@
 import '../__jest__/to-be-within-range'
-import { write, waitFor } from '../__jest__/tcp-helpers'
 import { describe, expect, test, afterEach, beforeAll, afterAll, jest } from '@jest/globals';
 
-import * as net from "net";
-import * as path from 'path'
-import type { PathLike } from "fs";
+import * as http from "http";
 import { EventEmitter } from "events";
 
 import { HTTPServer } from './http-server'
 import { createPort, DEFAULT_PORT_RANGE } from "../utils/create-port";
-import * as http from "http";
 
 const close = async (server: HTTPServer) => {
   try {
@@ -35,15 +31,15 @@ describe('HTTPServer', function () {
     }
   })
 
-  beforeAll(function () {
-    process.on('log', console.log)
-    process.on('uncaughtException', console.error)
-  })
-
-  afterAll(function () {
-    process.removeListener('log', console.log)
-    process.removeListener('uncaughtException', console.error)
-  })
+  // beforeAll(function () {
+  //   process.on('log', console.log)
+  //   process.on('uncaughtException', console.error)
+  // })
+  //
+  // afterAll(function () {
+  //   process.removeListener('log', console.log)
+  //   process.removeListener('uncaughtException', console.error)
+  // })
 
   test('should create valid server object', function () {
     server = new HTTPServer()

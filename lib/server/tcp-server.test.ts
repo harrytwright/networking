@@ -35,15 +35,15 @@ describe('TCPServer', function () {
     }
   })
 
-  beforeAll(function () {
-    process.on('log', console.log)
-    process.on('uncaughtException', console.error)
-  })
-
-  afterAll(function () {
-    process.removeListener('log', console.log)
-    process.removeListener('uncaughtException', console.error)
-  })
+  // beforeAll(function () {
+  //   process.on('log', console.log)
+  //   process.on('uncaughtException', console.error)
+  // })
+  //
+  // afterAll(function () {
+  //   process.removeListener('log', console.log)
+  //   process.removeListener('uncaughtException', console.error)
+  // })
 
   test('should create valid server object', function () {
     server = new TCPServer()
@@ -179,8 +179,6 @@ describe('TCPServer', function () {
   })
 
   test('should allow connections', function (done) {
-    console.log('should allow connections')
-
     const port = createPort()
     const fn = jest.fn()
 
