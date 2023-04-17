@@ -155,7 +155,9 @@ describe('TCPServer', function () {
     const port = createPort()
 
     const server = new TCPServer()
-    server.listen(() => { }, { port }, (err) => {
+    server.listen(() => {
+      queueMicrotask(() => server.close())
+    }, { port }, (err) => {
       expect(err).toBeNull()
 
       const client = net.createConnection({ port })
@@ -165,7 +167,6 @@ describe('TCPServer', function () {
         client.write(message)
         client.write(message)
         client.write(message)
-        process.nextTick(() => server.close())
       })
 
       client.once('close', () => {
@@ -183,15 +184,22 @@ describe('TCPServer', function () {
     const fn = jest.fn()
 
     server = new TCPServer()
-
     server.listen(fn, { port }, (err, server) => {
       expect(err).toBeNull()
       expect(server).not.toBeNull()
       expect(server?.readyState).toEqual(TCPServer.STATES.connected)
 
-      net.createConnection({ port }, () => {
+      const client = net.createConnection({ port }, () => {
         expect(fn).toBeCalledTimes(1)
+        client.end()
+      })
+
+      client.once('close', () => {
         done()
+      })
+
+      client.once('error', (err) => {
+        done(err)
       })
     })
   })

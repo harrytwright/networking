@@ -264,7 +264,7 @@ export class BaseServer<
    * */
 
   private onListening() {
-    this.server?.on('connection', socket => {
+    this.server!.on('connection', socket => {
       if (internalServerSlots.get(this)!.closeCalled) {
         socket.destroy(new Error('Server is being closed'))
       } else {
@@ -352,7 +352,7 @@ export class BaseServer<
    * @see the file header for more
    * @private
    * */
-  protected doClose(callback: JSErrorCallback, attempt: number = 1): void {
+  protected doClose(callback: JSErrorCallback, attempt: number = 0): void {
     const self = this
     const sockets = Array.from(this.sockets)
 
@@ -376,6 +376,10 @@ export class BaseServer<
           next(++i)
         })
       }
+    }
+
+    if (attempt > 1) {
+      return setTimeout(() => next(0), 150 * attempt) as unknown as void
     }
 
     verbose('server:doClose', { sockets: this.sockets.size, attempt }, 'Attempting to close %s sockets', this.sockets.size)
