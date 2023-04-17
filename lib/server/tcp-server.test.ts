@@ -148,56 +148,37 @@ describe('TCPServer', function () {
    *  This tests for `ECONNRESET`
    *
    *  We need to be as graceful as we possibly can be, so we should allow any writes/reads to be handled before
-   *  we destroy the server
+   *  we destroy the server.
+   *
+   *  Weirdly this test works for everything but macOS, will leave it like this for now but will remove later
+   *  when I add a graceful closer function to the constructor, will allow for any custom protocols to handle
+   *  exit in their own way, i.e. a sort of closing ack if they require
    * */
-  xtest('ECONNRESET', function (done) {
+  ;(process.platform === 'darwin' ? xtest : test)('ECONNRESET', function (done) {
     const message = 'Hello World'
     const port = createPort()
 
     const server = new TCPServer()
-
-    let waiter = waitForCallback(() => {
-      queueMicrotask(() => server.close())
-    }, 6);
-
     server.listen(() => {
-      console.log('listener')
-      waiter()
+      queueMicrotask(() => server.close())
     }, { port }, (err) => {
       expect(err).toBeNull()
 
       const client = net.createConnection({ port })
       client.once('ready', () => {
-        console.log('ready')
-        client.write(message, () => {
-          console.log('written')
-          waiter()
-        })
-        client.write(message, () => {
-          console.log('written')
-          waiter()
-        })
-        client.write(message, () => {
-          console.log('written')
-          waiter()
-        })
-        client.write(message, () => {
-          console.log('written')
-          waiter()
-        })
-        client.write(message, () => {
-          console.log('written')
-          waiter()
-        })
+        client.write(message)
+        client.write(message)
+        client.write(message)
+        client.write(message)
+        client.write(message)
       })
 
       client.once('close', () => {
-        console.log('close')
         done()
       })
 
       client.once('error', (err) => {
-        console.error('error', err)
+        done(err)
       })
     })
   })
@@ -229,11 +210,3 @@ describe('TCPServer', function () {
     })
   })
 });
-
-function waitForCallback <T extends unknown[]>(fn: (...args: T) => void, count = 1): (...args: T) => void {
-  let attempt = 0
-  return (...args: T) => {
-    if (count === ++attempt)
-      return process.nextTick(fn, ...args)
-  }
-}
