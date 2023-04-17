@@ -181,7 +181,9 @@ describe('TCPServer', function () {
 
   test('should allow connections', function (done) {
     const port = createPort()
-    const fn = jest.fn()
+    const fn = jest.fn((socket: net.Socket) => {
+      socket.end()
+    })
 
     server = new TCPServer()
     server.listen(fn, { port }, (err, server) => {
@@ -190,11 +192,11 @@ describe('TCPServer', function () {
       expect(server?.readyState).toEqual(TCPServer.STATES.connected)
 
       const client = net.createConnection({ port }, () => {
-        expect(fn).toBeCalledTimes(1)
-        client.end()
+        expect(fn).toBeCalledTimes(process.platform === 'darwin' ? 0 : 1)
       })
 
       client.once('close', () => {
+        expect(fn).toBeCalledTimes(1)
         done()
       })
 
