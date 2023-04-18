@@ -19,6 +19,18 @@ export class TCPServer extends BaseServer<net.Server, NetListener, net.ListenOpt
     return (this.server.address() as string).replace(withPrefix ? '' : require('xpipe').prefix, '')
   }
 
+  public setServer(server: net.Server | { server: net.Server }, emitErrors: boolean = true): TCPServer {
+    if (typeof server === 'object' && 'server' in server) {
+      server = server.server
+    }
+
+    if (!(server instanceof net.Server)) {
+      throw Object.assign(new Error('Must call `setServer` with a valid `net.Server`'), { server: Object.getPrototypeOf(server) })
+    }
+
+    return this.setRawServer(server, emitErrors)
+  }
+
   protected parseOptions(opts: net.ListenOptions): net.ListenOptions {
     if (!opts.port && !opts.path) {
       opts.port = createPort()

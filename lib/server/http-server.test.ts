@@ -4,6 +4,9 @@ import { describe, expect, test, afterEach, beforeAll, afterAll, jest } from '@j
 import * as http from "http";
 import { EventEmitter } from "events";
 
+import Fastify from 'fastify'
+import express from 'express'
+
 import { HTTPServer } from './http-server'
 import { createPort, DEFAULT_PORT_RANGE } from "../utils/create-port";
 
@@ -98,7 +101,6 @@ describe('HTTPServer', function () {
     })
 
     server = new HTTPServer()
-
     server.listen(fn, { port }, (err, server) => {
       expect(err).toBeNull()
       expect(server).not.toBeNull()
@@ -107,6 +109,71 @@ describe('HTTPServer', function () {
       const req = http.request({ port, hostname: 'localhost', method: 'GET' }, res => {
         expect(fn).toBeCalledTimes(1)
         done()
+      })
+      req.end()
+    })
+  })
+
+  test('should work with express', function (done) {
+    const port = createPort()
+
+    const app = express()
+    app.get('/', (req, res) => {
+      res.status(201).json({ hello: 'express' }).end()
+    })
+
+    server = new HTTPServer()
+    server.listen(app, { port }, (err, server) => {
+      expect(err).toBeNull()
+      expect(server).not.toBeNull()
+      expect(server?.readyState).toEqual(HTTPServer.STATES.connected)
+
+      const req = http.request({ port, hostname: 'localhost', method: 'GET' }, res => {
+        let buffer = ''
+        res.on('data', data => {
+          buffer += data
+        })
+
+        res.on('end', () => {
+          expect(JSON.parse(buffer)).toEqual({ hello: 'express' })
+          done()
+        })
+
+        res.on('error', done)
+      })
+      req.end()
+    })
+  })
+
+  test('should work with fastify', function (done) {
+    const port = createPort()
+
+    const fastify = Fastify({
+      logger: false
+    })
+
+    fastify.get('/', function (request, reply) {
+      reply.send({ hello: 'fastify' })
+    })
+
+    server = new HTTPServer()
+    server.setHTTP(fastify)
+    fastify.listen({ port }, (err, address) => {
+      expect(err).toBeNull()
+      expect((server as HTTPServer).readyState).toEqual(HTTPServer.STATES.connected)
+
+      const req = http.request({ port, hostname: 'localhost', method: 'GET' }, res => {
+        let buffer = ''
+        res.on('data', data => {
+          buffer += data
+        })
+
+        res.on('end', () => {
+          expect(JSON.parse(buffer)).toEqual({ hello: 'fastify' })
+          done()
+        })
+
+        res.on('error', done)
       })
       req.end()
     })

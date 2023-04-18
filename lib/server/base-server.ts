@@ -25,11 +25,18 @@ enum STATES {
   disconnecting = 'disconnecting'
 }
 
+export interface ServerOpts {
+
+  shouldEmitConnectionError?: boolean
+
+}
+
 interface BaseServerSlots {
   readyState: STATES
   hasOpened: boolean
   closeCalled: boolean
   sockets: Set<net.Socket>
+  opts: ServerOpts
 }
 
 // These are for properties that we don't need to be out there at all, should
@@ -142,7 +149,7 @@ export class BaseServer<
     return internalServerSlots.get(this)!.sockets
   }
 
-  constructor() {
+  constructor(opts?: ServerOpts) {
     super();
 
     this.id = id++
@@ -153,7 +160,8 @@ export class BaseServer<
       readyState: STATES.disconnected,
       hasOpened: false,
       closeCalled: false,
-      sockets: new Set()
+      sockets: new Set(),
+      opts: opts ?? { }
     })
   }
 
@@ -243,6 +251,7 @@ export class BaseServer<
 
       this.server.once('error', err => {
         self.readyState = STATES.disconnected
+        this.onError(err, internalServerSlots.get(this)!.opts.shouldEmitConnectionError)
         return reject(err)
       })
 
@@ -260,39 +269,81 @@ export class BaseServer<
   }
 
   /**
-   * @private listeners
+   * Allow for more complex modules to be added, those that have custom listens, or don't expose the actual listener
    * */
+  protected setRawServer(server: S, emitErrors?: boolean): this {
+    if (this.server != null || this.readyState !== STATES.disconnected) {
+      throw new Error('Cannot call `setHTTP()` on a server that is already running.')
+    }
 
-  private onListening() {
-    this.server!.on('connection', socket => {
+    // Should never happen but don't want to think about if it did
+    if (server instanceof BaseServer) {
+      throw new Error('Cannot create a circular server value')
+    }
+
+    if (server.listening) {
+      warn('server:setRawServer', { }, 'setRawServer called with a listening server, some connections may not close gracefully if connected before `set(HTTP|Server)()` was called`')
+    }
+
+    this.server = server
+    this.handleConnections()
+    this.readyState = STATES.connected
+
+    this.server.on('error', (err) => {
+      // The default nature is swapped for raw servers
+      this.onError(err, emitErrors)
+    })
+
+    return this
+  }
+
+  // This is where the sockets are handled so they will be ready for close time
+  private handleConnections () {
+    const self = this
+
+    this.server?.on('connection', socket => {
       if (internalServerSlots.get(this)!.closeCalled) {
         socket.destroy(new Error('Server is being closed'))
       } else {
         Object.defineProperty(socket, 'id', { value: this.connectionCounter++ })
-        this.sockets.add(socket)
+        self.sockets.add(socket)
         socket.once('close', () => {
-          this.sockets.delete(socket)
+          self.sockets.delete(socket)
         })
+
+        self.emit('connection', socket)
       }
     })
+  }
+
+  /**
+   * @private listeners
+   * */
+
+  private onListening() {
+    this.handleConnections()
 
     // Remove the `listen` error listener
     this.server?.removeAllListeners('error')
     this.server?.on('error', (err) => this.emit('error', err))
 
     this.readyState = STATES.connected
-    this.emit('open')
+    this.emit('listening')
   }
 
   // In the future maybe look at retrying, with a retry policy
   //
   // i.e: New ports, or waiting for an old one to close first
-  private onError(error: Error) {
+  private onError(error: Error, shouldEmit: boolean = false) {
     warn('sever:onError', error)
+    if (shouldEmit) {
+      this.emit('error', error)
+    }
   }
 
   private onClose() {
     this.readyState = STATES.disconnected
+    this.server = null
     this.emit('close')
   }
 

@@ -7,6 +7,8 @@ import * as path from 'path'
 import type { PathLike } from "fs";
 import { EventEmitter } from "events";
 
+import listener from "@harrytwright/cron-protocol";
+
 import { TCPServer } from './tcp-server'
 import { createPort, DEFAULT_PORT_RANGE } from "../utils/create-port";
 
@@ -106,107 +108,181 @@ describe('TCPServer', function () {
     }
   })
 
-  test('should have working listeners', function (done) {
-    const message = 'Hello World'
-    const port = createPort()
+  describe('listening', function () {
+    test('should have working listeners', function (done) {
+      const message = 'Hello World'
+      const port = createPort()
 
-    server = new TCPServer()
-    server.listen(waitFor(message, (buffer) => {
-      expect(buffer.toString()).toEqual(message)
-      done()
-    }), { port }, (err) => {
-      expect(err).toBeNull()
-
-      const client = net.createConnection({ port })
-      client.once('connect', () => {
-        client.write(message)
-      })
-
-      client.once('error', done)
-    })
-  })
-
-  test('should have working writable listeners', function (done) {
-    const message = 'Hello World'
-    const port = createPort()
-
-    server = new TCPServer()
-    server.listen(write(message), { port }, (err) => {
-      expect(err).toBeNull()
-
-      const client = net.createConnection({ port })
-      client.once('data', data => {
-        expect(data.toString()).toEqual(message)
+      server = new TCPServer()
+      server.listen(waitFor(message, (buffer) => {
+        expect(buffer.toString()).toEqual(message)
         done()
-      })
+      }), { port }, (err) => {
+        expect(err).toBeNull()
 
-      client.once('error', done)
-    })
-  })
+        const client = net.createConnection({ port })
+        client.once('connect', () => {
+          client.write(message)
+        })
 
-  /**
-   *  This tests for `ECONNRESET`
-   *
-   *  We need to be as graceful as we possibly can be, so we should allow any writes/reads to be handled before
-   *  we destroy the server.
-   *
-   *  Weirdly this test works for everything but macOS, will leave it like this for now but will remove later
-   *  when I add a graceful closer function to the constructor, will allow for any custom protocols to handle
-   *  exit in their own way, i.e. a sort of closing ack if they require
-   * */
-  ;(process.platform === 'darwin' ? xtest : test)('ECONNRESET', function (done) {
-    const message = 'Hello World'
-    const port = createPort()
-
-    const server = new TCPServer()
-    server.listen(() => {
-      queueMicrotask(() => server.close())
-    }, { port }, (err) => {
-      expect(err).toBeNull()
-
-      const client = net.createConnection({ port })
-      client.once('ready', () => {
-        client.write(message)
-        client.write(message)
-        client.write(message)
-        client.write(message)
-        client.write(message)
-      })
-
-      client.once('close', () => {
-        done()
-      })
-
-      client.once('error', (err) => {
-        done(err)
+        client.once('error', done)
       })
     })
-  })
 
-  test('should allow connections', function (done) {
-    const port = createPort()
-    const fn = jest.fn((socket: net.Socket) => {
-      socket.end()
-    })
+    test('should have working writable listeners', function (done) {
+      const message = 'Hello World'
+      const port = createPort()
 
-    server = new TCPServer()
-    server.listen(fn, { port }, (err, server) => {
-      expect(err).toBeNull()
-      expect(server).not.toBeNull()
-      expect(server?.readyState).toEqual(TCPServer.STATES.connected)
+      server = new TCPServer()
+      server.listen(write(message), { port }, (err) => {
+        expect(err).toBeNull()
 
-      const client = net.createConnection({ port }, () => {
-        expect(fn).toBeCalledTimes(process.platform === 'darwin' ? 0 : 1)
-      })
+        const client = net.createConnection({ port })
+        client.once('data', data => {
+          expect(data.toString()).toEqual(message)
+          done()
+        })
 
-      client.once('close', () => {
-        expect(fn).toBeCalledTimes(1)
-        done()
-      })
-
-      client.once('error', (err) => {
-        done(err)
+        client.once('error', done)
       })
     })
-  })
+
+    /**
+     *  This tests for `ECONNRESET`
+     *
+     *  We need to be as graceful as we possibly can be, so we should allow any writes/reads to be handled before
+     *  we destroy the server.
+     *
+     *  Weirdly this test works for everything but macOS, will leave it like this for now but will remove later
+     *  when I add a graceful closer function to the constructor, will allow for any custom protocols to handle
+     *  exit in their own way, i.e. a sort of closing ack if they require
+     * */
+    ;(process.platform === 'darwin' ? xtest : test)('ECONNRESET', function (done) {
+      const message = 'Hello World'
+      const port = createPort()
+
+      const server = new TCPServer()
+      server.listen(() => {
+        queueMicrotask(() => server.close())
+      }, { port }, (err) => {
+        expect(err).toBeNull()
+
+        const client = net.createConnection({ port })
+        client.once('ready', () => {
+          client.write(message)
+          client.write(message)
+          client.write(message)
+          client.write(message)
+          client.write(message)
+        })
+
+        client.once('close', () => {
+          done()
+        })
+
+        client.once('error', (err) => {
+          done(err)
+        })
+      })
+    })
+
+    test('should allow connections', function (done) {
+      const port = createPort()
+      const fn = jest.fn((socket: net.Socket) => {
+        socket.end()
+      })
+
+      server = new TCPServer()
+      server.listen(fn, { port }, (err, server) => {
+        expect(err).toBeNull()
+        expect(server).not.toBeNull()
+        expect(server?.readyState).toEqual(TCPServer.STATES.connected)
+
+        const client = net.createConnection({ port }, () => {
+          expect(fn).toBeCalledTimes(process.platform === 'darwin' ? 0 : 1)
+        })
+
+        client.once('close', () => {
+          expect(fn).toBeCalledTimes(1)
+          done()
+        })
+
+        client.once('error', (err) => {
+          done(err)
+        })
+      })
+    })
+
+    test('should work with 3rd party listener function', function (done) {
+      const port = createPort()
+
+      server = new TCPServer()
+      server.listen(listener(socket => {
+        socket.on('data', (value: { command: 'close' | string }) => {
+          if (value.command === 'close') {
+            done()
+          }
+        })
+      }), { port }, (err) => {
+        expect(err).toBeNull()
+
+        const client = new listener.Client()
+        client.connect({ port })
+
+        client.once('connect', () => {
+          client.write({ command: 'close' })
+        })
+
+        client.once('error', done)
+      })
+    })
+
+    test('should work with 3rd party server', function (done) {
+      const port = createPort()
+
+      const JSONProtoServer = new listener.Server()
+      JSONProtoServer.on('data', (value: { command: 'close' | string }) => {
+        if (value.command === 'close') {
+          done()
+        }
+      })
+
+      // When used this way, events have to be listened too
+      server = new TCPServer()
+      server.setServer(JSONProtoServer)
+      server.once('error', done)
+
+      JSONProtoServer.listen(port, () => {
+        const client = new listener.Client()
+        client.connect({ port })
+
+        client.once('connect', () => {
+          client.write({ command: 'close' })
+        })
+
+        client.once('error', done)
+      })
+    })
+
+
+    //   server.listen(listener(socket => {
+    //     socket.on('data', (value: { command: 'close' | string }) => {
+    //       if (value.command === 'close') {
+    //         done()
+    //       }
+    //     })
+    //   }), { port }, (err) => {
+    //     expect(err).toBeNull()
+    //
+    //     const client = new listener.Client()
+    //     client.connect({ port })
+    //
+    //     client.once('connect', () => {
+    //       client.write({ command: 'close' })
+    //     })
+    //
+    //     client.once('error', done)
+    //   })
+    // })
+  });
 });

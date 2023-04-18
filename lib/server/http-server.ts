@@ -21,6 +21,18 @@ export class HTTPServer extends BaseServer<
     return opts
   }
 
+  public setHTTP (server: http.Server | { server: http.Server }, emitErrors: boolean = true): HTTPServer {
+    if (typeof server === 'object' && 'server' in server) {
+        server = server.server
+      }
+
+      if (!(server instanceof http.Server)) {
+        throw Object.assign(new Error('Must call `setServer` with a valid `http.Server`'), { server: Object.getPrototypeOf(server) })
+      }
+
+      return this.setRawServer(server, emitErrors)
+  }
+
   protected factory(listener: http.RequestListener, ...args: any[]): http.Server {
     return http.createServer(listener)
   }
