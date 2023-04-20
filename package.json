@@ -1,11 +1,12 @@
 {
   "name": "@harrytwright/networking",
-  "version": "1.0.0-beta.1",
+  "version": "1.0.0-beta.2",
   "description": "Networking tools",
   "main": "./build/index.js",
   "scripts": {
     "test": "jest",
     "test:coverage": "jest --coverage",
+    "prepublishOnly": "npm run build",
     "build": "tsc"
   },
   "keywords": [

@@ -56,3 +56,6 @@ webpack.base.config.js
 test/
 tmp.package.json
 scripts/
+lib/
+Roadmap.md
+jest.config.js
