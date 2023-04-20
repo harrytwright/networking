@@ -1,0 +1,12 @@
+{
+  "extends": "@tsconfig/node14/tsconfig.json",
+  "compilerOptions": {
+    "allowJs": true,
+    "declaration": true,
+    "resolveJsonModule": true,
+    "outDir": "build",
+    "rootDir": "lib"
+  },
+  "include": ["lib/**/*"],
+  "exclude": ["node_modules", "lib/**/*.test.ts", "lib/__jest__"]
+}

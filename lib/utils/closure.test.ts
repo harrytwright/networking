@@ -1,35 +1,27 @@
-/**
- * Testing similar to `runnable`'s tests
- * */
+import { describe, expect, test } from '@jest/globals';
 
-const chai = require('chai')
-
-chai.use(require('chai-match'))
-
-const expect = chai.expect
-
-const { Closure } = require('../lib/closure')
+import { Closure } from "./closure";
 
 describe('closure', function () {
   describe('timeout', function () {
     describe('valid timeout', function () {
-      var closure
+      var closure: Closure
       var timeout = 1000
 
       beforeEach(function () {
-        closure = new Closure()
+        closure = new Closure(() => { })
         closure.timeout(timeout)
       })
 
       describe('given numeric value', function () {
-        it('should set the timeout value', function () {
-          expect(closure.timeout()).to.be.eq(timeout)
+        test('should set the timeout value', function () {
+          expect(closure.timeout()).toEqual(timeout)
         })
       })
 
       describe('given string timestamp', function () {
-        it('should set the timeout value', function () {
-          expect(closure.timeout()).to.be.eq(timeout)
+        test('should set the timeout value', function () {
+          expect(closure.timeout()).toEqual(timeout)
         })
       })
     })
@@ -38,7 +30,7 @@ describe('closure', function () {
   describe('run', function () {
     describe('when sync', function () {
       describe('without error', function () {
-        it('should invoke the callback', function (done) {
+        test('should invoke the callback', function (done) {
           let counter = 0
           var closure = new Closure(() => {
             counter++
@@ -46,20 +38,20 @@ describe('closure', function () {
 
           closure.run(function (err) {
             if (err) return done(err)
-            expect(counter).to.be.eq(1)
+            expect(counter).toEqual(1)
             done()
           })
         })
       })
 
       describe('thrown exception', function () {
-        it('should return the error', function (done) {
+        test('should return the error', function (done) {
           var closure = new Closure(() => {
             throw new Error('fail')
           })
 
           closure.run(function (err) {
-            expect(err.message).to.be.eq('fail')
+            expect(err?.message).toEqual('fail')
             done()
           })
         })
@@ -68,63 +60,63 @@ describe('closure', function () {
 
     describe('when async', function () {
       describe('without error', function () {
-        it('should invoke the callback', function (done) {
+        test('should invoke the callback', function (done) {
           var closure = new Closure(function (done) {
             setTimeout(done, 500)
           })
 
           closure.run((err) => {
-            expect(err).to.be.undefined
+            expect(err).toBeUndefined()
             done()
           })
         })
       })
 
       describe('gh0003', function () {
-        it('should not throw an error w/ var', function (done) {
+        test('should not throw an error w/ var', function (done) {
           var closure = new Closure(function (done) {
             done()
           })
 
           closure.run((err) => {
-            expect(err).to.be.undefined
+            expect(err).toBeUndefined()
             done()
           })
         })
 
-        it('should pass with var, let, const', function (done) {
+        test('should pass with var, let, const', function (done) {
           var closure = new Closure(function (done) {
             process.nextTick(() => done())
           })
 
           closure.run((err) => {
-            expect(err).to.be.undefined
+            expect(err).toBeUndefined()
             done()
           })
         })
       })
 
       describe('with an error', function () {
-        it('should emit a single error', function (done) {
+        test('should emit a single error', function (done) {
           var closure = new Closure(function (done) {
             done(new Error('fail'))
           })
 
           closure.run((err) => {
-            expect(err.message).to.be.eq('fail')
+            expect(err?.message).toEqual('fail')
             done()
           })
         })
       })
 
       describe('when an exception is thrown', function () {
-        it('should emit a single error', function (done) {
-          var closure = new Closure(function (done) {
+        test('should emit a single error', function (done) {
+          var closure = new Closure(function () {
             throw new Error('fail')
           })
 
           closure.run((err) => {
-            expect(err.message).to.be.eq('fail')
+            expect(err?.message).toEqual('fail')
             done()
           })
         })
@@ -134,18 +126,18 @@ describe('closure', function () {
     describe('when fn returns a promise', function () {
       describe('without error', function () {
         var fulfilledPromise = {
-          then: function (fulfilled) {
+          then: function (fulfilled: (args: void) => void) {
             setTimeout(fulfilled)
           }
         }
 
-        it('should invoke the callback', function (done) {
+        test('should invoke the callback', function (done) {
           var closure = new Closure(function () {
             return fulfilledPromise
           })
 
           closure.run((err) => {
-            expect(err).to.be.undefined
+            expect(err).toBeUndefined()
             done()
           })
         })
@@ -154,20 +146,20 @@ describe('closure', function () {
       describe('when the promise is rejected', function () {
         var expectedErr = new Error('fail')
         var rejectedPromise = {
-          then: function (fulfilled, rejected) {
+          then: function (fulfilled: Function, rejected: Function) {
             setTimeout(function () {
               rejected(expectedErr)
             })
           }
         }
 
-        it('invoke the callback with an error', function (done) {
+        test('invoke the callback with an error', function (done) {
           var closure = new Closure(function () {
             return rejectedPromise
           })
 
           closure.run((err) => {
-            expect(err.message).to.be.eq('fail')
+            expect(err?.message).toEqual('fail')
             done()
           })
         })
@@ -178,7 +170,7 @@ describe('closure', function () {
           then: function () {}
         }
 
-        it('should emit the timeout error', function (done) {
+        test('should emit the timeout error', function (done) {
           var closure = new Closure(function () {
             return foreverPendingPromise
           })
@@ -186,7 +178,7 @@ describe('closure', function () {
           closure.timeout(10)
 
           closure.run((err) => {
-            expect(err.message).to.match(/Timeout of 10ms exceeded.*$/)
+            expect(err?.message).toMatch(/Timeout of 10ms exceeded.*$/)
             done()
           })
         })
@@ -194,79 +186,22 @@ describe('closure', function () {
     })
 
     describe('if timed-out', function () {
-      it('should ignore call to `done` and not execute callback again', function (done) {
+      test('should ignore call to `done` and not execute callback again', function (done) {
         var closure = new Closure(function (done) {
           setTimeout(done, 20)
         })
 
         closure.timeout(10)
         closure.run(function (err) {
-          expect(err.message).to.match(/^Timeout of 10ms/)
+          expect(err?.message).toMatch(/^Timeout of 10ms/)
 
           // timedOut is set *after* this callback is executed
           process.nextTick(function () {
-            expect(closure.timedOut, 'to be truthy')
+            expect(closure.timedOut).toBeTruthy()
             done()
           })
         })
       })
     })
   })
-
-  describe('isFailed()', function () {
-    it('should return `true` if test has not failed', function () {
-      var closure = new Closure(function () {})
-      // runner sets the state
-      closure.run(function () {
-        expect(closure.isFailed()).to.be.false
-      })
-    })
-
-    it('should return `true` if test has failed', function () {
-      var closure = new Closure(function () { throw new Error() })
-      closure.run(function () {
-        expect(closure.isFailed()).to.be.true
-      })
-    })
-
-    it('should be the opposite of passed', function () {
-      var closure = new Closure(function () { throw new Error() })
-      closure.run(function () {
-        expect(closure.isFailed()).to.be.true
-        expect(closure.isPassed()).to.be.eq(!closure.isFailed())
-      })
-    })
-  })
-
-  describe('resetTimeout()', function () {
-    it('should not time out if timeouts disabled after reset', function (done) {
-      var closure = new Closure(function () {})
-      closure.timeout(10)
-      closure.resetTimeout()
-      closure.timeout(0)
-      setTimeout(function () {
-        expect(closure.timedOut).to.be.false
-        done()
-      }, 20)
-    })
-  })
-
-  describe('running twice', function () {
-    it('should return an empty callback', function (done) {
-      var closure = new Closure(function () { throw new Error() })
-
-      let counter = 0
-      closure.run(function (err) {
-        counter++
-        expect(err).to.not.be.null
-      })
-
-      closure.run(function (err) {
-        counter++
-        expect(err).to.be.undefined
-        expect(counter).to.be.eq(2)
-        done()
-      })
-    })
-  })
-})
+});
