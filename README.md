@@ -13,7 +13,7 @@ Networking for advtr services in one location
 
 - Node version >= 14
 
-> For < 14 please use `npm install --tag lts @harrytwright/networking` 
+> For < 14 please use `npm install --tag lts @harrytwright/networking`. Please note this is th previous version of the system
 
 ### Installing
 
@@ -23,20 +23,19 @@ $ npm install --tag beta @harrytwright/networking
 
 ### Usage
 
-i.e: 
 ```javascript
 const express = require('express')
-const networking = require('./lib/index')
+const networking = require('@harrytwright/networking')
 
 const app = express();
-...
+// ...
 
-networking.listen(app, 3000).then((server) => {
-  ...
+networking.listen(app, { port: 3000 }).then((server) => {
+  // ...
 })
 
-...
+// ...
 networking.close((err) => {
-  ...
+  // ...
 })
 ```
