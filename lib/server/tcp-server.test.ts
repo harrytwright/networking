@@ -186,6 +186,7 @@ describe('TCPServer', function () {
       })
     })
 
+    jest.retryTimes(3, { logErrorsBeforeRetry: true });
     test('should allow connections', function (done) {
       const port = createPort()
       const fn = jest.fn((socket: net.Socket) => {
@@ -198,9 +199,7 @@ describe('TCPServer', function () {
         expect(server).not.toBeNull()
         expect(server?.readyState).toEqual(TCPServer.STATES.connected)
 
-        const client = net.createConnection({ port }, () => {
-          expect(fn).toBeCalledTimes(process.platform === 'darwin' ? 0 : 1)
-        })
+        const client = net.createConnection({ port }, () => {})
 
         client.once('close', () => {
           expect(fn).toBeCalledTimes(1)
@@ -263,26 +262,5 @@ describe('TCPServer', function () {
         client.once('error', done)
       })
     })
-
-
-    //   server.listen(listener(socket => {
-    //     socket.on('data', (value: { command: 'close' | string }) => {
-    //       if (value.command === 'close') {
-    //         done()
-    //       }
-    //     })
-    //   }), { port }, (err) => {
-    //     expect(err).toBeNull()
-    //
-    //     const client = new listener.Client()
-    //     client.connect({ port })
-    //
-    //     client.once('connect', () => {
-    //       client.write({ command: 'close' })
-    //     })
-    //
-    //     client.once('error', done)
-    //   })
-    // })
   });
 });

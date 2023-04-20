@@ -5,7 +5,7 @@ const logger = (level: LogLevels) => {
   function log (namespace: string, ctx: object, format: string, ...args: any[]): void
   function log (namespace: string, format: string, ...args: string[]): void
   function log (namespace: string, ...args: any[]): void {
-    // @ts-ignore
+    // @ts-expect-error
     process.emit('log', level, namespace, ...args) // This is handled by a log listener
   }
 

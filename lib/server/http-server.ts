@@ -1,19 +1,18 @@
 import * as http from 'http'
-import type { ListenOptions, Socket } from "net";
+import type { ListenOptions, Socket } from 'net'
 
-import {verbose} from "../utils/logger";
-import { BaseServer } from "./base-server";
-import { JSErrorCallback } from "../types/callback";
+import { verbose } from '../utils/logger'
+import { BaseServer } from './base-server'
+import { JSErrorCallback } from '../types/callback'
 
-import {createPort} from "../utils/create-port";
+import { createPort } from '../utils/create-port'
 
 export class HTTPServer extends BaseServer<
-  http.Server,
-  http.RequestListener,
-  ListenOptions
+http.Server,
+http.RequestListener,
+ListenOptions
 > {
-
-  protected parseOptions(opts: ListenOptions): ListenOptions {
+  protected parseOptions (opts: ListenOptions): ListenOptions {
     if (!opts.port && !opts.path) {
       opts.port = createPort()
     }
@@ -23,17 +22,17 @@ export class HTTPServer extends BaseServer<
 
   public setHTTP (server: http.Server | { server: http.Server }, emitErrors: boolean = true): HTTPServer {
     if (typeof server === 'object' && 'server' in server) {
-        server = server.server
-      }
+      server = server.server
+    }
 
-      if (!(server instanceof http.Server)) {
-        throw Object.assign(new Error('Must call `setServer` with a valid `http.Server`'), { server: Object.getPrototypeOf(server) })
-      }
+    if (!(server instanceof http.Server)) {
+      throw Object.assign(new Error('Must call `setServer` with a valid `http.Server`'), { server: Object.getPrototypeOf(server) })
+    }
 
-      return this.setRawServer(server, emitErrors)
+    return this.setRawServer(server, emitErrors)
   }
 
-  protected factory(listener: http.RequestListener, ...args: any[]): http.Server {
+  protected factory (listener: http.RequestListener, ...args: any[]): http.Server {
     return http.createServer(listener)
   }
 
@@ -52,7 +51,7 @@ export class HTTPServer extends BaseServer<
    * @see the file header for more
    * @private
    * */
-  protected doClose(callback: JSErrorCallback, attempt: number = 1): void {
+  protected doClose (callback: JSErrorCallback, attempt: number = 1): void {
     const self = this
     const sockets = Array.from(this.sockets)
 
@@ -63,12 +62,11 @@ export class HTTPServer extends BaseServer<
 
     const next = (i: number) => {
       const socket: (Socket & { _httpMessage?: http.ServerResponse }) | undefined = sockets[i]
-      if (!socket)
-        return this.sockets.size ? self.doClose(callback, ++attempt) : exit()
+      if (!socket) { return this.sockets.size ? self.doClose(callback, ++attempt) : exit() }
 
       const serverResponse = socket._httpMessage
 
-      if (serverResponse && attempt !== 3) {
+      if ((serverResponse != null) && attempt !== 3) {
         if (!serverResponse.headersSent) {
           serverResponse.setHeader('connection', 'close')
         }

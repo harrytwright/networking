@@ -1,265 +1,304 @@
-// const { Server } = require('../lib/server')
-// const { Closure } = require('../lib/closure')
-// const { SignalWatcher } = require('../lib/signal')
-//
-// const logger = require('../lib/utils/proc-log')
-// const promiseOrCallback = require('../lib/utils/promiseOrCallback')
-//
-// /**
-//  * Create a new networking object
-//  * */
-// class Networking {
-//   /**
-//    * The default server, the one the service will be running
-//    *
-//    * @property {Server} server
-//    * @public
-//    * */
-//   get server () {
-//     return this.servers[0]
-//   }
-//
-//   /**
-//    * Setting the default server
-//    *
-//    * @param {Server} arg
-//    * @public
-//    * */
-//   set server (arg) {
-//     if (arg instanceof Server) {
-//       this.servers[0] = arg
-//     }
-//   }
-//
-//   /**
-//    * Networking object, to create more of us
-//    *
-//    * @constructor
-//    * @return {Networking}
-//    * */
-//   get Networking () {
-//     return Networking
-//   }
-//
-//   /**
-//    * Server object, passing us down again.
-//    *
-//    * @constructor
-//    * @return {Server}
-//    * */
-//   get Server () {
-//     return Server
-//   }
-//
-//   /**
-//    * Create a new networking object
-//    * */
-//   constructor () {
-//     /**
-//      * @type {Server[]}
-//      * */
-//     this.servers = []
-//
-//     /**
-//      * @type {Object}
-//      * */
-//     this.options = {
-//       signals: ['SIGINT', 'SIGQUIT', 'SIGUSR2', 'SIGTERM'],
-//       shutdownTimeout: 3000
-//     }
-//
-//     // Create the initial server object
-//     this.createServer()
-//
-//     /**
-//      * @type {SignalWatcher}
-//      * */
-//     this.signalWatcher = new SignalWatcher({ signals: this.options.signals, listener: this.shutdown.bind(this) })
-//
-//     /**
-//      * @type {Boolean}
-//      * @private
-//      * */
-//     this.$isShuttingDown = false
-//
-//     /**
-//      * @type {Closure[]}
-//      * @private
-//      * */
-//     this.closures = []
-//   }
-//
-//   /**
-//    * Set the any options
-//    *
-//    * @param {string} key
-//    * @param {any} [value]
-//    * */
-//   set (key, value) {
-//     if (!value) {
-//       return this.options[key]
-//     }
-//
-//     this.options[key] = value
-//
-//     // If we're told to not exit on signal then noop the signal
-//     if (key === 'exitOnSignal' && !!value) {
-//       this.signalWatcher = new SignalWatcher({ signals: this.options.signals, listener: () => { } })
-//     }
-//
-//     return this
-//   }
-//
-//   /**
-//    * Create a new server object
-//    *
-//    * @param {Function} [listener]
-//    * @param {number|string|Function} [portOrCallback]
-//    * @param {Function} [callback]
-//    *
-//    * @return {Promise<Server>|Server|null}
-//    * */
-//   createServer (listener, portOrCallback, callback) {
-//     const server = new Server({})
-//     this.servers.push(server)
-//
-//     // Private fall through for servers that will call listen separately
-//     if (arguments.length === 0) { return server }
-//
-//     return server.listen(listener, portOrCallback, callback)
-//   }
-//
-//   /**
-//    * listen on the default server
-//    *
-//    * @param {Function} listener
-//    * @param {number|string|Function} [portOrCallback]
-//    * @param {Function} [callback]
-//    *
-//    * @return {Promise<Server>|null}
-//    * */
-//   listen (listener, portOrCallback, callback) {
-//     const server = this.server
-//     this.signalWatcher.listen()
-//     return server.listen(listener, portOrCallback, callback)
-//   }
-//
-//   /**
-//    * Close all servers
-//    *
-//    * TODO: Could be better so we remove the server from the servers array??
-//    *
-//    * @param {Function} [callback]
-//    *
-//    * @return {?Promise}
-//    * */
-//   close (callback) {
-//     const close = (server) => new Promise((resolve, reject) => {
-//       server.close((err) => {
-//         if (err) { return reject(err) }
-//         return resolve(null)
-//       })
-//     })
-//
-//     return promiseOrCallback(callback, cb => {
-//       return Promise.all(this.servers.map(close))
-//         .then(() => cb(null))
-//         .catch(cb)
-//     })
-//   }
-//
-//   /**
-//    * Add a closure to be called when shutting down
-//    *
-//    * @param {Function} fn
-//    * */
-//   closure (fn) {
-//     this.closures.push(new Closure(fn))
-//   }
-//
-//   /**
-//    * Shutdown
-//    * */
-//   /**
-//    * Shut the server down
-//    *
-//    * @param {string} [cause]
-//    *
-//    * */
-//   shutdown (cause) {
-//     if (!cause) {
-//       cause = 'manual'
-//     }
-//
-//     logger.warn('networking.shutdown', 'shutdown caused by: %s', cause)
-//     logger.verbose('networking.shutdown', 'this will cause `process.exit` to be called')
-//
-//     // No point exiting twice
-//     if (this.$isShuttingDown) { return }
-//
-//     let failed = false
-//     this.$isShuttingDown = true
-//
-//     // No point listening for more signals
-//     this.signalWatcher.unlisten()
-//
-//     logger.notice('networking.shutdown', 'shutting down')
-//
-//     /**
-//      * This still isn't perfect. But is better
-//      * */
-//     const closure = () => {
-//       // Since closure gets called twice, only run those that haven't been ran yet
-//       const closures = this.closures.filter((closure) => !closure.hasRan())
-//       logger.verbose('network.shutdown.closure', 'calling shutdown queue: %d', closures.length)
-//
-//       // Maybe all settled here so we can log all the errors in aggregation
-//       return Promise.all(closures.map((closure) => new Promise((resolve, reject) => {
-//         closure.run((err) => {
-//           if (err) { return reject(err) }
-//           resolve()
-//         })
-//       })))
-//     }
-//
-//     setTimeout(() => {
-//       logger.error('networking.shutdown.timeout', 'could not shutdown connections in time (%d)', this.options.shutdownTimeout)
-//
-//       // Run any aux shutdowns here
-//       closure().catch((err) => logger.error('networking.shutdown.timeout', 'closure failure: %s', err.message))
-//         .finally(() => {
-//           process.nextTick(() => {
-//             process.exit(1)
-//           })
-//         })
-//     }, this.options.shutdownTimeout).unref()
-//
-//     // run them parallel
-//     // or we'll hit the timeout
-//     Promise.all([this.close(), closure()]).catch((error) => {
-//       logger.error('network.shutdown', 'failure on exit: %s', error.message)
-//       failed = true
-//     }).then(() => {
-//       logger.notice('networking.shutdown', 'i guess this is the end...')
-//       process.nextTick(() => {
-//         process.exit(failed ? 1 : 0)
-//       })
-//     })
-//   }
-// }
-//
-// /**
-//  * Just push the states upwards
-//  *
-//  * @type {STATES}
-//  * */
-// Networking.prototype.STATES = Server.STATES
-//
-// /**
-//  * Get any of the options
-//  *
-//  * @param {string} key
-//  * */
-// Networking.prototype.get = Networking.prototype.set
-//
-// module.exports = { Networking }
+import net from 'net'
+import http from 'http'
+
+import { SignalWatcher } from './signal-watcher'
+import { BaseServer, HTTPServer, TCPServer, NetListener } from './server'
+import { JSCallback, JSErrorCallback } from './types/callback'
+import { Optional, UndefOptional } from './types/optional'
+import { error, notice, verbose, warn } from './utils/logger'
+import { Closure, ClosureFunction } from './utils/closure'
+import { promiseOrCallback } from './utils/promise-or-callback'
+
+export type Server = BaseServer
+
+export type ServerCallback = JSCallback<TCPServer> | JSCallback<HTTPServer>
+
+export type ServerType = 'http' | 'net'
+
+export interface NetworkingOpts {
+  signals: string[]
+  shutdownTimeout: number
+}
+
+// We can keep this global as well, once we shut down we have gone
+let isShuttingDown = false
+
+export class Networking {
+  public readonly shutdownTimeout: number
+
+  private readonly servers: Server[]
+
+  private readonly closures: Closure[]
+
+  private readonly signalWatcher: SignalWatcher
+
+  get server (): HTTPServer {
+    // The initial server will always be an HTTP server
+    return this.servers[0]! as HTTPServer
+  }
+
+  constructor (opts: NetworkingOpts = { signals: ['SIGINT', 'SIGQUIT', 'SIGUSR2', 'SIGTERM'], shutdownTimeout: 3000 }) {
+    this.servers = []
+    this.closures = []
+
+    this.signalWatcher = new SignalWatcher({
+      signals: opts.signals,
+      listener: this.onSignal.bind(this)
+    })
+
+    this.shutdownTimeout = opts.shutdownTimeout
+
+    this.createServer()
+  }
+
+  closure (fn: ClosureFunction): Networking {
+    this.closures.push(new Closure(fn))
+    return this
+  }
+
+  public createServer (): HTTPServer
+  public createServer (type: 'net'): TCPServer
+  public createServer (type: 'http'): HTTPServer
+  public createServer (listener: NetListener): Promise<TCPServer>
+  public createServer (listener: http.RequestListener): Promise<HTTPServer>
+  public createServer (listener: NetListener, type: 'net'): Promise<TCPServer>
+  public createServer (listener: http.RequestListener, type: 'http'): Promise<HTTPServer>
+  public createServer (listener: NetListener, opts: net.ListenOptions): Promise<TCPServer>
+  public createServer (listener: http.RequestListener, opts: net.ListenOptions): Promise<HTTPServer>
+  public createServer (listener: NetListener, callback: JSCallback<TCPServer>): void
+  public createServer (listener: http.RequestListener, callback: JSCallback<HTTPServer>): void
+  public createServer (listener: NetListener, callback: JSCallback<TCPServer>, type: 'net'): void
+  public createServer (listener: http.RequestListener, callback: JSCallback<HTTPServer>, type: 'http'): void
+  public createServer (listener: NetListener, opts: net.ListenOptions, callback: JSCallback<TCPServer>): void
+  public createServer (listener: http.RequestListener, opts: net.ListenOptions, callback: JSCallback<HTTPServer>): void
+  public createServer (listener: NetListener, opts: net.ListenOptions, callback: JSCallback<TCPServer>, type: 'net'): void
+  public createServer (listener: http.RequestListener, opts: net.ListenOptions, callback: JSCallback<HTTPServer>, type: 'http'): void
+  public createServer (
+    listener?: http.RequestListener | NetListener | ServerType,
+    optsOrCallback?: net.ListenOptions | ServerCallback | ServerType,
+    callback?: ServerCallback | ServerType,
+    type: ServerType = 'http'
+  ): Server | Promise<Server> | void {
+    const [
+      l, o, c, t, e
+    ] = parseArgs(...arguments)
+
+    const constructor = t === 'net' ? TCPServer : HTTPServer
+    const server = new constructor()
+    this.servers.push(server)
+
+    // Simple return without listening
+    if (arguments.length === 0 || typeof listener === 'string' || listener == null) {
+      return server
+    } else if (e != null) {
+      throw e
+    }
+
+    // Ignore this for now, as the above will direct the code but doesn't pass IntelliJSense
+    // @ts-expect-error
+    return server.listen(l, o, c)
+  }
+
+  public listen (listener: http.RequestListener): Promise<HTTPServer>
+  public listen (listener: http.RequestListener, opts: net.ListenOptions): Promise<HTTPServer>
+  public listen (listener: http.RequestListener, callback: JSCallback<HTTPServer>): void
+  public listen (listener: http.RequestListener, opts: net.ListenOptions, callback: JSCallback<HTTPServer>): void
+  public listen (
+    listener: http.RequestListener,
+    optsOrCallback?: net.ListenOptions | JSCallback<HTTPServer>,
+    callback?: Optional<JSCallback<HTTPServer>>): void | Promise<HTTPServer> {
+    const server = this.server
+    this.signalWatcher.listen()
+
+    // May as well use the arguments function here to guarantee it's the correct values.
+    // We can ignore type as if it's not correct the error will be thrown regardless
+    const [
+      l, o, c,, e
+    ] = parseArgs(...arguments, 'http')
+
+    if (e != null) {
+      throw e
+    }
+
+    // @ts-expect-error
+    return (server).listen(l as http.RequestListener, o, c)
+  }
+
+  private onSignal (signal: string) {
+    warn('networking:onSignal', { signal }, 'Handling %s', signal)
+    this.shutdown(signal)
+  }
+
+  /**
+   * This is when you wish to close the servers but don't need to call any closures
+   * */
+  close (): Promise<void>
+  close (callback: JSErrorCallback): void
+  close (callback?: JSErrorCallback): Promise<void> | void {
+    const close = async (server: Server) => {
+      return await server.close()
+    }
+
+    return promiseOrCallback((cb) => {
+      Promise.all(this.servers.map(close)).then(() => cb(null)).catch(err => cb(err))
+    }, callback as JSCallback<void>)
+  }
+
+  /**
+   * This is a complete shutdown
+   * */
+  shutdown (): never
+  shutdown (reason: string): never
+  shutdown (reason?: string): never {
+    // This is for testing, should only be used in testing
+    const dryRun = (arguments.length === 2 && typeof arguments[1] === 'function') && arguments[1] as Function
+    ;(dryRun && process.env.NODE_ENV === 'production') &&
+      warn('networking:shutdown', 'dry run was passed but in a production env')
+
+    if (!reason) {
+      reason = 'manual'
+    }
+
+    // Log info out to the user
+    warn('networking:shutdown', 'shutdown caused by: %s', reason)
+    verbose('networking:shutdown', 'this will cause `process.exit` to be called')
+    verbose('networking:shutdown', 'if you wish to close without exit, use `.close()`')
+
+    // No point double shutting down
+    if (isShuttingDown) {
+      process.emitWarning('`networking.shutdown` called multiple times')
+      return void 0 as never
+    }
+
+    let failed = false
+    !dryRun && (isShuttingDown = true)
+
+    this.signalWatcher.stop()
+
+    notice('networking:shutdown', 'Shutting down :(')
+
+    const closure = async () => {
+      // Since closure gets called twice, only run those that haven't been run yet
+      const closures = this.closures.filter((closure) => !closure.hasRan())
+      verbose('networking:shutdown:closure', { queue: closures.length }, 'calling shutdown queue: %d', closures.length)
+
+      // Maybe all settled here, so we can log all the errors in aggregation
+      return await Promise.allSettled(closures.map(async (closure) => await new Promise<void>((resolve, reject) => {
+        closure.run((err) => {
+          if (err != null) { return reject(err) }
+          resolve()
+        })
+      })))
+    }
+
+    const timer = setTimeout(() => {
+      error('networking:shutdown:timeout', { timeout: this.shutdownTimeout }, 'could not shutdown connections in time (%d)', this.shutdownTimeout)
+
+      // Run any aux shutdowns here
+      closure().then((results) => {
+        const errored = results.filter(result => result.status === 'rejected') as PromiseRejectedResult[]
+        if (errored.length > 0) {
+          errored.map((err) => {
+            error('networking:shutdown:timeout', err.reason)
+          })
+        }
+      }).finally(() => {
+        process.nextTick(() => {
+          dryRun ? dryRun(1) : process.exit(1)
+        })
+      })
+    }, this.shutdownTimeout)
+
+    // run them parallel
+    // or we'll hit the timeout
+    Promise.all([this.close(), closure()]).then(([,results]) => {
+      const errored = results.filter(result => result.status === 'rejected') as PromiseRejectedResult[]
+      failed = errored.length > 0
+      failed && error('networking:shutdown', { closures: errored }, '%d closures failed', errored.length)
+    }).catch((error) => {
+      error('networking:shutdown', 'failure on exit: %s', error.message)
+      failed = true
+    }).then(() => {
+      clearTimeout(timer)
+
+      notice('networking:shutdown', 'i guess this is the end...')
+      process.nextTick(() => {
+        dryRun ? dryRun(failed ? 1 : 0) : process.exit(failed ? 1 : 0)
+      })
+    })
+
+    return void 0 as never
+  }
+}
+
+type ArgumentsReturn = [
+  UndefOptional<http.RequestListener | NetListener>,
+  UndefOptional<net.ListenOptions>,
+  UndefOptional<JSCallback<HTTPServer> | JSCallback<TCPServer>>,
+  ServerType,
+  UndefOptional<Error>
+]
+
+/**
+ * Parse the createServer args
+ *
+ * @note exported for testing
+ * */
+export function parseArgs (
+  listener?: http.RequestListener | NetListener | ServerType,
+  optsOrCallback?: net.ListenOptions | JSCallback<HTTPServer> | JSCallback<TCPServer> | ServerType,
+  callback?: JSCallback<HTTPServer> | JSCallback<TCPServer> | ServerType,
+  type?: ServerType
+): ArgumentsReturn {
+  // Place these here mainly for typescript, but cleaner variables being set
+  let error; let fn; let cb; let opts; let parsedType: UndefOptional<ServerType>
+
+  // Check if this is the listener, or the type. Anything else is an error
+  if (typeof listener === 'function') {
+    fn = listener
+    parsedType = listener.length <= 1 ? 'net' : 'http'
+  } else if (typeof listener === 'string' && ['http', 'net'].includes(listener)) {
+    type = listener
+  } else if (arguments.length >= 1) { // parseArgs({}, () => {}), 0 args can be ignored as we set that to 'http'
+    error = Object.assign(new TypeError('A listener function must be set'), { listener: typeof listener })
+    return [undefined, undefined, undefined, 'http', error]
+  }
+
+  // Check if this is either the options, callback, or type
+  if (typeof optsOrCallback === 'function') {
+    cb = optsOrCallback
+  } else if (typeof optsOrCallback === 'object') {
+    opts = Object.assign({}, optsOrCallback)
+  } else if (typeof optsOrCallback === 'string' && ['http', 'net'].includes(optsOrCallback)) {
+    type = optsOrCallback
+  }
+
+  // Check to see if it's a callback or type
+  if (typeof callback === 'function') {
+    cb = callback
+  } else if (typeof callback === 'string' && ['http', 'net'].includes(callback)) {
+    type = callback
+  }
+
+  // Parsed type has to be type here as no other arguments are passed
+  if (arguments.length === 1 && typeof listener === 'function' && parsedType != null) {
+    type = parsedType
+  }
+
+  // If we have a parsed type, and a type value, and it's not the same as the value passed lets throw the error
+  //
+  // This will mainly be caused by either being unable to process the server type, so the function passed
+  // is wrong in a way, maybe the user had the wrong arguments, or they just typed the wrong type
+  if (parsedType != null && type != null && parsedType !== type) {
+    error = Object.assign(new TypeError('Unable to process server type'), { type, parsedType })
+  }
+
+  // Set the type parsed type if we have it and type doesn't exist, or set it to the default 'http'
+  if (type == null && parsedType != null) {
+    type = parsedType
+  } else if (type == null) {
+    type = 'http'
+  }
+
+  return [fn, opts, cb, type, error]
+}

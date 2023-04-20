@@ -6,10 +6,9 @@ type SignalID = string | symbol
  * @see This is for https://github.com/nodejs/node-v0.x-archive/issues/7872
  * */
 export class SignalEE {
+  private readonly called: Set<Function> = new Set()
 
-  private called: Set<Function> = new Set()
-
-  constructor(private listenersMap: Map<SignalID, Function[]> = new Map([])) {}
+  constructor (private readonly listenersMap: Map<SignalID, Function[]> = new Map([])) {}
 
   /**
    * On the signal call the function
@@ -19,11 +18,10 @@ export class SignalEE {
    *
    * @return {SignalEE}
    * */
-  once(signal: SignalID, fn: Function): SignalEE {
+  once (signal: SignalID, fn: Function): SignalEE {
     let listeners: Function[] = []
 
-    if (this.listenersMap.has(signal))
-      listeners = this.listenersMap.get(signal)!
+    if (this.listenersMap.has(signal)) { listeners = this.listenersMap.get(signal)! }
 
     listeners.push(fn)
     this.listenersMap.set(signal, listeners)
@@ -31,9 +29,8 @@ export class SignalEE {
     return this
   }
 
-  emit(signal: SignalID, ...args: any[]): boolean {
-    if (!this.listenersCount(signal))
-      return false
+  emit (signal: SignalID, ...args: any[]): boolean {
+    if (!this.listenersCount(signal)) { return false }
 
     const listeners = this.listeners(signal)
     for (let i = 0; i < listeners.length; i++) {
@@ -48,7 +45,7 @@ export class SignalEE {
     return true
   }
 
-  removeAllListeners(signal: SignalID): SignalEE {
+  removeAllListeners (signal: SignalID): SignalEE {
     this.listenersMap.delete(signal)
     return this
   }

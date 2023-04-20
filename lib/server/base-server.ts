@@ -2,14 +2,13 @@
  * @note This will not have any tests, as BaseServer is just the TCP but slightly more generic.
  * */
 
-
 import * as net from 'net'
-import {EventEmitter, Abortable} from "events";
+import { EventEmitter, Abortable } from 'events'
 
-import {JSCallback, JSErrorCallback} from "../types/callback";
-import {Optional} from "../types/optional";
-import {promiseOrCallback} from "../utils/promise-or-callback";
-import {verbose, warn} from "../utils/logger";
+import { JSCallback, JSErrorCallback } from '../types/callback'
+import { Optional } from '../types/optional'
+import { promiseOrCallback } from '../utils/promise-or-callback'
+import { verbose, warn } from '../utils/logger'
 
 /**
  * Server states
@@ -17,7 +16,7 @@ import {verbose, warn} from "../utils/logger";
  * @type {STATES}
  * @readonly
  * */
-enum STATES {
+export enum STATES {
   closed = 'closed',
   connecting = 'connecting',
   connected = 'connected',
@@ -49,11 +48,10 @@ let id = 0
  * This is technically an abstract class, allowing for HTTP/HTTPS/HTTP2/TCP servers to be created
  * */
 export class BaseServer<
-  S extends net.Server,
-  L extends Function,
-  O extends object
+  S extends net.Server = net.Server,
+  L extends Function = () => {},
+  O extends object = {}
 > extends EventEmitter {
-
   /**
    * Static
    * */
@@ -82,8 +80,7 @@ export class BaseServer<
 
   // This will be a port if a port is set
   public get port (): number | null {
-    if (typeof this.server?.address() !== 'object')
-      return null
+    if (typeof this.server?.address() !== 'object') { return null }
     return (this.server.address() as net.AddressInfo).port
   }
 
@@ -149,8 +146,8 @@ export class BaseServer<
     return internalServerSlots.get(this)!.sockets
   }
 
-  constructor(opts?: ServerOpts) {
-    super();
+  constructor (opts?: ServerOpts) {
+    super()
 
     this.id = id++
 
@@ -169,7 +166,6 @@ export class BaseServer<
    * Public API
    * */
 
-
   getConnections (): Promise<number>
   getConnections (callback: JSCallback<number>): void
   /**
@@ -177,17 +173,17 @@ export class BaseServer<
    * */
   getConnections (callback?: JSCallback<number>): void | Promise<number> {
     return promiseOrCallback((cb) => {
-      if (!this.server) return cb(new Error('Server is not running'))
+      if (this.server == null) return cb(new Error('Server is not running'))
       return this.server.getConnections(cb)
     }, callback, this)
   }
 
-
-  listen(listener: L): Promise<BaseServer<S, L, O>>
-  listen(listener: L, opts: O): Promise<BaseServer<S, L, O>>
-  listen(listener: L, callback: JSCallback<BaseServer<S, L, O>>): void
-  listen(listener: L, opts: O, callback: JSCallback<BaseServer<S, L, O>>): void
-  listen(listener: L, optsOrCallback?: O | JSCallback<BaseServer<S, L, O>>, callback?: Optional<JSCallback<BaseServer<S, L, O>>>): Promise<BaseServer<S, L, O>> | void   {
+  listen (listener: L): Promise<BaseServer<S, L, O>>
+  listen (listener: L, opts: O): Promise<BaseServer<S, L, O>>
+  listen (listener: L, callback: JSCallback<BaseServer<S, L, O>>): void
+  listen (listener: L, opts: O, callback: JSCallback<BaseServer<S, L, O>>): void
+  listen (listener: L, opts?: O | null, callback?: JSCallback<BaseServer<S, L, O>> | null): void | Promise<BaseServer<S, L, O>>
+  listen (listener: L, optsOrCallback?: O | JSCallback<BaseServer<S, L, O>> | null, callback?: Optional<JSCallback<BaseServer<S, L, O>>>): Promise<BaseServer<S, L, O>> | void {
     if (typeof optsOrCallback === 'function') {
       callback = optsOrCallback
       optsOrCallback = {} as O
@@ -195,9 +191,8 @@ export class BaseServer<
       optsOrCallback = {} as O
     }
 
-    return this.serve(listener, this.parseOptions(optsOrCallback as O), callback ?? null)
+    return this.serve(listener, this.parseOptions(optsOrCallback), callback ?? null)
   }
-
 
   close (): Promise<void>
   close (callback: JSErrorCallback): void
@@ -212,7 +207,7 @@ export class BaseServer<
   close (callback?: JSErrorCallback): void | Promise<void> {
     const self = this
     return promiseOrCallback((cb) => {
-      if (!this.server) return cb(new Error('Server is not running'))
+      if (this.server == null) return cb(new Error('Server is not running'))
       return self._close(err => {
         cb(err ?? null)
         // Finally closed, set the state to closed
@@ -227,12 +222,12 @@ export class BaseServer<
    * These will always be overwritten, they define the way we serve the request
    * */
 
-  protected parseOptions(opts: O): O {
+  protected parseOptions (opts: O): O {
     return opts
   }
 
   /***/
-  protected serve(listener: L, opts: O, callback: JSCallback<BaseServer<S, L, O>> | null): Promise<BaseServer<S, L, O>> | void {
+  protected serve (listener: L, opts: O, callback: JSCallback<BaseServer<S, L, O>> | null): Promise<BaseServer<S, L, O>> | void {
     if (this.readyState === BaseServer.STATES.connected || this.readyState === BaseServer.STATES.connecting) {
       // TODO: May look into doing the opposite here for the future and having multiple listeners that get spread out
       throw new Error('Cannot set multiple listeners for the same server')
@@ -264,14 +259,14 @@ export class BaseServer<
   }
 
   // This should be overwritten to change for each submodule to work w/
-  protected factory(...args: unknown[]): S {
+  protected factory (...args: unknown[]): S {
     throw Object.assign(new Error('Not implemented'), { name: this.constructor.name })
   }
 
   /**
    * Allow for more complex modules to be added, those that have custom listens, or don't expose the actual listener
    * */
-  protected setRawServer(server: S, emitErrors?: boolean): this {
+  protected setRawServer (server: S, emitErrors?: boolean): this {
     if (this.server != null || this.readyState !== STATES.disconnected) {
       throw new Error('Cannot call `setHTTP()` on a server that is already running.')
     }
@@ -320,7 +315,7 @@ export class BaseServer<
    * @private listeners
    * */
 
-  private onListening() {
+  private onListening () {
     this.handleConnections()
 
     // Remove the `listen` error listener
@@ -334,14 +329,14 @@ export class BaseServer<
   // In the future maybe look at retrying, with a retry policy
   //
   // i.e: New ports, or waiting for an old one to close first
-  private onError(error: Error, shouldEmit: boolean = false) {
+  private onError (error: Error, shouldEmit: boolean = false) {
     warn('sever:onError', error)
     if (shouldEmit) {
       this.emit('error', error)
     }
   }
 
-  private onClose() {
+  private onClose () {
     this.readyState = STATES.disconnected
     this.server = null
     this.emit('close')
@@ -364,7 +359,7 @@ export class BaseServer<
       case STATES.connected:
         this.readyState = STATES.disconnecting
         this.doClose(function (err) {
-          if (err) {
+          if (err != null) {
             return callback(err)
           }
           _this.onClose()
@@ -403,7 +398,7 @@ export class BaseServer<
    * @see the file header for more
    * @private
    * */
-  protected doClose(callback: JSErrorCallback, attempt: number = 0): void {
+  protected doClose (callback: JSErrorCallback, attempt: number = 0): void {
     const self = this
     const sockets = Array.from(this.sockets)
 
@@ -414,8 +409,7 @@ export class BaseServer<
 
     const next = (i: number) => {
       const socket = sockets[i]
-      if (!socket)
-        return this.sockets.size ? self.doClose(callback, ++attempt) : exit()
+      if (!socket) { return this.sockets.size ? self.doClose(callback, ++attempt) : exit() }
 
       // Finally destroy the socket
       if (socket.readyState === 'readOnly' || attempt === 3) {
@@ -436,5 +430,4 @@ export class BaseServer<
     verbose('server:doClose', { sockets: this.sockets.size, attempt }, 'Attempting to close %s sockets', this.sockets.size)
     return queueMicrotask(() => next(0))
   }
-
 }

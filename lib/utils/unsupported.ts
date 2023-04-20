@@ -32,7 +32,7 @@ export function checkVersion (version: string): CheckedVersion {
  *
  * @return {Boolean}
  * */
-export function checkForUnsupportedNode (): boolean  {
+export function checkForUnsupportedNode (): boolean {
   const nodejs = checkVersion(process.version)
   return nodejs.unsupported
 }

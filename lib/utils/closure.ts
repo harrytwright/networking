@@ -9,8 +9,8 @@
  *
  * @see https://github.com/mochajs/mocha/blob/master/lib/runnable.js
  * */
-import { JSErrorCallback } from "../types/callback";
-import { Optional } from "../types/optional";
+import { JSErrorCallback } from '../types/callback'
+import { Optional } from '../types/optional'
 
 enum STATE {
   /**
@@ -44,7 +44,6 @@ export type ClosureFunction =
  * @class
  * */
 export class Closure {
-
   static STATE = STATE
 
   #timeout: number
@@ -118,8 +117,8 @@ export class Closure {
    *
    * @returns {Closure|number}
    * */
-  timeout(): number
-  timeout(ms: number): Closure
+  timeout (): number
+  timeout (ms: number): Closure
   timeout (ms?: number): number | Closure {
     if (!arguments.length) {
       return this.#timeout
@@ -127,7 +126,7 @@ export class Closure {
 
     this.#timeout = ms!
 
-    if (this.#timer) {
+    if (this.#timer != null) {
       this.resetTimeout()
     }
 
@@ -162,7 +161,7 @@ export class Closure {
         return
       }
 
-      self.#callback && self.#callback(self._timeoutError(ms))
+      ;(self.#callback != null) && self.#callback(self._timeoutError(ms))
       self.timedOut = true
     }, ms)
   }
@@ -195,11 +194,11 @@ export class Closure {
       self.clearTimeout()
       self.#duration = new Date().valueOf() - start.valueOf()
       finished = true
-      if (!err && self.#duration > ms && ms > 0) {
+      if ((err == null) && self.#duration > ms && ms > 0) {
         err = self._timeoutError(ms)
       }
 
-      self.state = err ? STATE.FAILED : STATE.PASSED
+      self.state = (err != null) ? STATE.FAILED : STATE.PASSED
       fn(err ?? undefined)
     }
 
@@ -225,7 +224,7 @@ export class Closure {
 
     function callFn (fn: ClosureFunction) {
       const result = (fn as ((this: Closure) => void | Promise<void>)).call(self)
-      if (result && typeof result.then === 'function') {
+      if ((result != null) && typeof result.then === 'function') {
         self.resetTimeout()
         result.then(() => {
           done()
@@ -239,9 +238,9 @@ export class Closure {
     function callFnAsync (fn: ClosureFunction) {
       // eslint-disable-next-line
       var result = (fn as ((this: Closure, done: (err?: Error) => void) => void | Promise<unknown>)).call(self, function (err) {
-        if (err) return done(err)
+        if (err != null) return done(err)
 
-        if (result && typeof result.then === 'function') {
+        if ((result != null) && typeof result.then === 'function') {
           return done(
             new Error('Specify a callback *or* return a Promise; not both.')
           )
