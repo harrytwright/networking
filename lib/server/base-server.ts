@@ -9,20 +9,8 @@ import { JSCallback, JSErrorCallback } from '../types/callback'
 import { Optional } from '../types/optional'
 import { promiseOrCallback } from '../utils/promise-or-callback'
 import { verbose, warn } from '../utils/logger'
-
-/**
- * Server states
- *
- * @type {STATES}
- * @readonly
- * */
-export enum STATES {
-  closed = 'closed',
-  connecting = 'connecting',
-  connected = 'connected',
-  disconnected = 'disconnected',
-  disconnecting = 'disconnecting'
-}
+import {IServer} from "./interface/server.interface";
+import { STATES } from "./enums/states";
 
 export interface ServerOpts {
 
@@ -51,7 +39,7 @@ export class BaseServer<
   S extends net.Server = net.Server,
   L extends Function = () => {},
   O extends object = {}
-> extends EventEmitter {
+> extends EventEmitter implements IServer<S, L, O> {
   /**
    * Static
    * */

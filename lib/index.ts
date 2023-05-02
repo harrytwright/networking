@@ -1,6 +1,11 @@
-import { Networking } from './networking'
-import { TCPServer, HTTPServer, States } from './server'
+import { Networking } from "./networking"
+import { Closure } from "./utils/closure"
+import { TCPServer, States, HTTPServer } from "./server";
 
-export = Object.assign(new Networking(), {
-  TCPServer, HTTPServer, Networking, States
-})
+module.exports = Object.assign(new Networking(), {
+  TCPServer, HTTPServer, Networking, States, Closure
+});
+
+export default Object.assign(new Networking(), {
+  TCPServer, HTTPServer, Networking, States, Closure
+});
