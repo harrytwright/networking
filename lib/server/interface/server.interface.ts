@@ -1,4 +1,4 @@
-import net from "net";
+import net, { AddressInfo } from "net";
 import { EventEmitter } from "events";
 
 import { STATES } from "../enums/states";
@@ -16,6 +16,10 @@ export interface IServer<
   readyState: STATES
 
   get port (): number | null
+
+  get raw (): S | null
+
+  address(): net.AddressInfo | string | null
 
   getConnections (): Promise<number>
   getConnections (callback: JSCallback<number>): void

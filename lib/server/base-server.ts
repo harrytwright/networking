@@ -72,6 +72,11 @@ export class BaseServer<
     return (this.server.address() as net.AddressInfo).port
   }
 
+  // This is the raw server object, mainly used for supertest
+  public get raw (): S | null {
+    return this.server
+  }
+
   /**
    * Connection ready state
    *
@@ -153,6 +158,13 @@ export class BaseServer<
   /**
    * Public API
    * */
+
+  address(): net.AddressInfo | string | null {
+    if (!this.server)
+      throw new Error('Unable to get address for server without a server')
+
+    return this.server.address()
+  }
 
   getConnections (): Promise<number>
   getConnections (callback: JSCallback<number>): void
@@ -270,12 +282,14 @@ export class BaseServer<
 
     this.server = server
     this.handleConnections()
-    this.readyState = STATES.connected
+    // this.readyState = STATES.connected
 
     this.server.on('error', (err) => {
       // The default nature is swapped for raw servers
       this.onError(err, emitErrors)
     })
+
+    this.server.once('listening', this.onListening.bind(this))
 
     return this
   }
@@ -288,7 +302,10 @@ export class BaseServer<
       if (internalServerSlots.get(this)!.closeCalled) {
         socket.destroy(new Error('Server is being closed'))
       } else {
-        Object.defineProperty(socket, 'id', { value: this.connectionCounter++ })
+        if (!('id' in socket)) {
+          Object.defineProperty(socket, 'id', { value: this.connectionCounter++ })
+        }
+
         self.sockets.add(socket)
         socket.once('close', () => {
           self.sockets.delete(socket)

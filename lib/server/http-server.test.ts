@@ -5,7 +5,10 @@ import * as http from "http";
 import { EventEmitter } from "events";
 
 import Fastify from 'fastify'
+// @ts-ignore
 import express from 'express'
+// @ts-ignore
+import request from 'supertest'
 
 import { HTTPServer } from './http-server'
 import { createPort, DEFAULT_PORT_RANGE } from "../utils/create-port";
@@ -178,4 +181,54 @@ describe('HTTPServer', function () {
       req.end()
     })
   })
+
+
+  test('should work with express supertest', function(done) {
+    const app = express()
+    app.get('/', (req, res) => {
+      res.status(201).json({ hello: 'express' }).end()
+    })
+
+    server = new HTTPServer()
+    server.listen(app)
+
+    request(server)
+      .get('/')
+      .expect('Content-Type', /json/)
+      .expect(201)
+      .end((err, res) => {
+        if (err)
+          return done(err)
+
+        expect(res.body).toEqual({ hello: 'express' })
+        done()
+      })
+  });
+
+  test('should work with fastify supertest', function(done) {
+    const fastify = Fastify({
+      logger: false
+    })
+
+    fastify.get('/', function (request, reply) {
+      reply.send({ hello: 'fastify' })
+    })
+
+    server = new HTTPServer() as HTTPServer
+    server.setHTTP(fastify)
+
+    fastify.listen().then(() => {
+      request(server)
+        .get('/')
+        .expect('Content-Type', /json/)
+        .expect(200)
+        .end((err, res) => {
+          if (err)
+            return done(err)
+
+          expect(res.body).toEqual({ hello: 'fastify' })
+          done()
+        })
+    }, done)
+  });
 });
