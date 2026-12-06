@@ -238,17 +238,20 @@ export class BaseServer<
     const self: BaseServer<S, L, O> = this
     const serve = new Promise<BaseServer<S, L, O>>((resolve, reject) => {
       this.server = this.factory(listener)
+      this.handleConnections()
 
-      this.server.once('listening', () => {
-        self.onListening.call(self)
-        return resolve(self)
-      })
-
-      this.server.once('error', err => {
+      const onListenError = (err: Error) => {
         self.readyState = STATES.disconnected
         this.onError(err, internalServerSlots.get(this)!.opts.shouldEmitConnectionError)
         return reject(err)
+      }
+
+      this.server.once('listening', () => {
+        self.onListening(onListenError)
+        return resolve(self)
       })
+
+      this.server.once('error', onListenError)
 
       this.server.listen(opts)
     })
@@ -276,20 +279,21 @@ export class BaseServer<
       throw new Error('Cannot create a circular server value')
     }
 
-    if (server.listening) {
-      warn('server:setRawServer', { }, 'setRawServer called with a listening server, some connections may not close gracefully if connected before `set(HTTP|Server)()` was called`')
-    }
-
     this.server = server
     this.handleConnections()
-    // this.readyState = STATES.connected
 
-    this.server.on('error', (err) => {
-      // The default nature is swapped for raw servers
+    if (server.listening) {
+      warn('server:setRawServer', { }, 'The server was already listening when attached, so the wrapper treats it as connected at once. Sockets accepted before attaching are not tracked and may not close gracefully.')
+      this.onListening()
+      return this
+    }
+
+    const onAttachedListenError = (err: Error) => {
       this.onError(err, emitErrors)
-    })
+    }
 
-    this.server.once('listening', this.onListening.bind(this))
+    this.server.on('error', onAttachedListenError)
+    this.server.once('listening', () => this.onListening(onAttachedListenError))
 
     return this
   }
@@ -320,11 +324,10 @@ export class BaseServer<
    * @private listeners
    * */
 
-  private onListening () {
-    this.handleConnections()
-
-    // Remove the `listen` error listener
-    this.server?.removeAllListeners('error')
+  private onListening (onListenError?: (err: Error) => void) {
+    if (onListenError) {
+      this.server?.removeListener('error', onListenError)
+    }
     this.server?.on('error', (err) => this.emit('error', err))
 
     this.readyState = STATES.connected
