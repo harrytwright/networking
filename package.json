@@ -3,8 +3,11 @@
   "version": "1.0.0-beta.4",
   "description": "Networking tools",
   "main": "./build/index.js",
+  "types": "./build/index.d.ts",
   "scripts": {
     "test": "jest",
+    "pretest:package": "npm run build",
+    "test:package": "node scripts/test-package.js",
     "test:coverage": "jest --coverage",
     "prepublishOnly": "npm run build",
     "build": "tsc && cp ./lib/index.d.ts build/index.d.ts",
