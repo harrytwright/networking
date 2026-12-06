@@ -2,6 +2,7 @@ import '../__jest__/to-be-within-range'
 import { describe, expect, test, afterEach, beforeAll, afterAll, jest } from '@jest/globals';
 
 import * as http from "http";
+import * as net from 'net'
 import { EventEmitter } from "events";
 
 import Fastify from 'fastify'
@@ -61,6 +62,46 @@ describe('HTTPServer', function () {
 
     expect(server.port).toBeWithinRange(DEFAULT_PORT_RANGE.min, DEFAULT_PORT_RANGE.max)
     expect(server.readyState).toEqual(HTTPServer.STATES.connected)
+  })
+
+  test('should close while the server is connecting', async function () {
+    server = new HTTPServer()
+    const listening = server.listen(() => {})
+    expect(server.readyState).toEqual(HTTPServer.STATES.connecting)
+
+    const closing = server.close()
+    await Promise.all([listening, closing])
+
+    expect(server.readyState).toEqual(HTTPServer.STATES.closed)
+    expect(server.listenerCount(HTTPServer.STATES.connected)).toEqual(0)
+    expect(server.listenerCount(HTTPServer.STATES.disconnected)).toEqual(0)
+  })
+
+  test('should close while connecting even if listening fails', async function () {
+    const boundServer = net.createServer()
+    await new Promise<void>((resolve, reject) => {
+      boundServer.once('error', reject)
+      boundServer.listen(0, resolve)
+    })
+
+    try {
+      const port = (boundServer.address() as net.AddressInfo).port
+      server = new HTTPServer()
+      const listening = server.listen(() => {}, { port }).catch(err => err)
+      expect(server.readyState).toEqual(HTTPServer.STATES.connecting)
+
+      const closing = server.close()
+      const [error] = await Promise.all([listening, closing])
+
+      expect(error).toMatchObject({ code: 'EADDRINUSE' })
+      expect(server.readyState).toEqual(HTTPServer.STATES.closed)
+      expect(server.listenerCount(HTTPServer.STATES.connected)).toEqual(0)
+      expect(server.listenerCount(HTTPServer.STATES.disconnected)).toEqual(0)
+    } finally {
+      await new Promise<void>((resolve, reject) => {
+        boundServer.close(err => err ? reject(err) : resolve())
+      })
+    }
   })
 
   test('should fail on multiple listen calls', async function () {
