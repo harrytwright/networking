@@ -126,15 +126,18 @@ export class Networking {
       l, o, c, t, e
     ] = parseArgs(...arguments)
 
+    const returnsWithoutListening = arguments.length === 0 || typeof listener === 'string' || listener == null
+
+    if (!returnsWithoutListening && e != null) {
+      throw e
+    }
+
     const constructor = t === 'net' ? TCPServer : HTTPServer
     const server = new constructor()
     this.servers.push(server)
 
-    // Simple return without listening
-    if (arguments.length === 0 || typeof listener === 'string' || listener == null) {
+    if (returnsWithoutListening) {
       return server
-    } else if (e != null) {
-      throw e
     }
 
     // Ignore this for now, as the above will direct the code but doesn't pass IntelliJSense
@@ -179,6 +182,7 @@ export class Networking {
   close (callback: JSErrorCallback): void
   close (callback?: JSErrorCallback): Promise<void> | void {
     const close = async (server: Server) => {
+      if (server.raw == null) return
       return await server.close()
     }
 

@@ -1,4 +1,4 @@
-import { describe, expect, test, beforeAll, afterAll, afterEach } from '@jest/globals';
+import { describe, expect, test, beforeAll, afterAll, afterEach, jest } from '@jest/globals';
 
 import net from "net";
 import http from "http";
@@ -209,6 +209,17 @@ describe('Networking', function () {
       expect(() => networking.createServer(listener, 'http')).toThrow('Unable to process server type')
     });
 
+    test('should not register a server when conflicting server types throw', function () {
+      const networking = new Networking()
+      const servers = (networking as unknown as { servers: unknown[] }).servers
+      const serverCount = servers.length
+      const listener: NetListener = (socket: net.Socket) => {}
+
+      // @ts-expect-error conflicting server types are intentionally passed
+      expect(() => networking.createServer(listener, 'http')).toThrow('Unable to process server type')
+      expect(servers).toHaveLength(serverCount)
+    })
+
     test('should create TCPServer', function() {
       const networking = new Networking()
       const server = networking.createServer('net')
@@ -258,15 +269,53 @@ describe('Networking', function () {
       })
     });
 
-    test('should pass correct errors', function(done) {
+    test('should resolve when the default server has never started', async function () {
       const networking = new Networking()
-      networking.close().then(() => {
-        done(new Error('Failed'))
-      }).catch(err => {
-        expect((err as Error).message).toMatch(/Server is not running/)
-        done()
-      })
-    });
+      await expect(networking.close()).resolves.toBeUndefined()
+    })
+
+    test('should close a created server when the default server has never started', async function () {
+      const networking = new Networking()
+      const listener: NetListener = (socket: net.Socket) => {}
+      const server = await networking.createServer(listener)
+
+      try {
+        expect(networking.server.raw).toBeNull()
+        expect(server.raw).not.toBeNull()
+        await expect(networking.close()).resolves.toBeUndefined()
+        expect(server.raw).toBeNull()
+      } finally {
+        if (server.raw != null) await server.close()
+      }
+    })
+
+    test('should resolve when called again after closing a server', async function () {
+      const networking = new Networking()
+      const listener: NetListener = (socket: net.Socket) => {}
+      const server = await networking.createServer(listener)
+
+      try {
+        await networking.close()
+        await expect(networking.close()).resolves.toBeUndefined()
+      } finally {
+        if (server.raw != null) await server.close()
+      }
+    })
+
+    test('should propagate errors from closing a running server', async function () {
+      const networking = new Networking()
+      const listener: NetListener = (socket: net.Socket) => {}
+      const server = await networking.createServer(listener)
+      const error = new Error('Running server close failed')
+      const close = jest.spyOn(server, 'close').mockImplementation(() => Promise.reject(error))
+
+      try {
+        await expect(networking.close()).rejects.toBe(error)
+      } finally {
+        close.mockRestore()
+        await server.close()
+      }
+    })
 
     test('should return promise', function(done) {
       const listener: http.RequestListener = (req, res) => {}
@@ -348,7 +397,7 @@ describe('Networking', function () {
       }
     })
 
-    test('should promptly fail shutdown when closing a server that is not running', async function () {
+    test('should promptly succeed shutdown when the default server has never started', async function () {
       networking = new Networking({ shutdownTimeout: 10000 })
 
       const code = await new Promise<number>(resolve => {
@@ -357,7 +406,7 @@ describe('Networking', function () {
         networking.shutdown('reason', dryRun)
       })
 
-      expect(code).toEqual(1)
+      expect(code).toEqual(0)
     })
 
     test('should shutdown manually', function (done) {
