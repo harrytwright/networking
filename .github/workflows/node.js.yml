@@ -28,7 +28,6 @@ jobs:
     - name: Use Node.js ${{ matrix.node-version }}
       uses: actions/setup-node@v7
       with:
-        always-auth: true
         node-version: ${{ matrix.node-version }}
         architecture: ${{ matrix.architecture }}
         registry-url: https://registry.npmjs.org
@@ -45,7 +44,6 @@ jobs:
       - name: Use Node.js LTS
         uses: actions/setup-node@v7
         with:
-          always-auth: true
           node-version: 22.x
           registry-url: https://registry.npmjs.org
       - run: npm ci
