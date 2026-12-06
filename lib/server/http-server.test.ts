@@ -151,7 +151,7 @@ describe('HTTPServer', function () {
       expect(server?.readyState).toEqual(HTTPServer.STATES.connected)
 
       const req = http.request({ port, hostname: 'localhost', method: 'GET' }, res => {
-        expect(fn).toBeCalledTimes(1)
+        expect(fn).toHaveBeenCalledTimes(1)
         done()
       })
       req.end()
@@ -233,7 +233,7 @@ describe('HTTPServer', function () {
     server = new HTTPServer()
     server.listen(app)
 
-    request(server)
+    request(server as unknown as http.Server)
       .get('/')
       .expect('Content-Type', /json/)
       .expect(201)
@@ -259,7 +259,7 @@ describe('HTTPServer', function () {
     server.setHTTP(fastify)
 
     fastify.listen().then(() => {
-      request(server)
+      request(server as unknown as http.Server)
         .get('/')
         .expect('Content-Type', /json/)
         .expect(200)
