@@ -20,11 +20,18 @@ export interface NetworkingOpts {
   shutdownTimeout: number
 }
 
+const DEFAULT_NETWORKING_OPTS: NetworkingOpts = {
+  signals: ['SIGINT', 'SIGQUIT', 'SIGUSR2', 'SIGTERM'],
+  shutdownTimeout: 3000
+}
+
+const SHUTDOWN_GRACE_PERIOD_MS = 1000
+
 // We can keep this global as well, once we shut down we have gone
 let isShuttingDown = false
 
 export class Networking {
-  public readonly shutdownTimeout: number
+  public shutdownTimeout: number
 
   private readonly servers: Server[]
 
@@ -37,22 +44,58 @@ export class Networking {
     return this.servers[0]! as HTTPServer
   }
 
-  constructor (opts: NetworkingOpts = { signals: ['SIGINT', 'SIGQUIT', 'SIGUSR2', 'SIGTERM'], shutdownTimeout: 3000 }) {
+  /**
+   * The shutdown deadline allowing pending closures time to finish.
+   * Prevents early closure when waiting
+   * */
+  get estimatedTimeout (): number {
+    let longestPendingClosureTimeout = 0
+
+    for (const closure of this.closures) {
+      if (!closure.hasRan() && closure.timeout() > 0) {
+        longestPendingClosureTimeout = Math.max(longestPendingClosureTimeout, closure.timeout())
+      }
+    }
+
+    return longestPendingClosureTimeout > 0
+      ? Math.max(this.shutdownTimeout, longestPendingClosureTimeout + SHUTDOWN_GRACE_PERIOD_MS)
+      : this.shutdownTimeout
+  }
+
+  /** Whether shutdown signals are currently being watched. */
+  get isWatchingSignals (): boolean {
+    return this.signalWatcher.isListening
+  }
+
+  constructor (opts: Partial<NetworkingOpts> = DEFAULT_NETWORKING_OPTS) {
+    const options = withDefaults(DEFAULT_NETWORKING_OPTS, opts)
+
     this.servers = []
     this.closures = []
 
     this.signalWatcher = new SignalWatcher({
-      signals: opts.signals,
+      signals: options.signals,
       listener: this.onSignal.bind(this)
     })
 
-    this.shutdownTimeout = opts.shutdownTimeout
+    this.shutdownTimeout = options.shutdownTimeout
 
     this.createServer()
   }
 
-  closure (fn: ClosureFunction): Networking {
-    this.closures.push(new Closure(fn))
+  /** Register a shutdown closure with an optional timeout in milliseconds; zero disables its timer. */
+  closure (fn: ClosureFunction, timeout?: number): Networking {
+    const closure = new Closure(fn)
+
+    if (timeout !== undefined) {
+      if (!Number.isFinite(timeout) || timeout < 0) {
+        throw new TypeError('closure timeout must be a non-negative finite number')
+      }
+
+      closure.timeout(timeout)
+    }
+
+    this.closures.push(closure)
     return this
   }
 
@@ -191,8 +234,9 @@ export class Networking {
       })))
     }
 
+    const timeout = this.estimatedTimeout
     const timer = setTimeout(() => {
-      error('networking:shutdown:timeout', { timeout: this.shutdownTimeout }, 'could not shutdown connections in time (%d)', this.shutdownTimeout)
+      error('networking:shutdown:timeout', { timeout }, 'could not shutdown connections in time (%d)', timeout)
 
       // Run any aux shutdowns here
       closure().then((results) => {
@@ -207,7 +251,7 @@ export class Networking {
           dryRun ? dryRun(1) : process.exit(1)
         })
       })
-    }, this.shutdownTimeout)
+    }, timeout)
 
     // run them parallel
     // or we'll hit the timeout
@@ -215,8 +259,8 @@ export class Networking {
       const errored = results.filter(result => result.status === 'rejected') as PromiseRejectedResult[]
       failed = errored.length > 0
       failed && error('networking:shutdown', { closures: errored }, '%d closures failed', errored.length)
-    }).catch((error) => {
-      error('networking:shutdown', 'failure on exit: %s', error.message)
+    }).catch((err) => {
+      error('networking:shutdown', 'failure on exit: %s', err.message)
       failed = true
     }).then(() => {
       clearTimeout(timer)
@@ -301,4 +345,20 @@ export function parseArgs (
   }
 
   return [fn, opts, cb, type, error]
+}
+
+type Defaulted<T, D> = Omit<T, keyof D> & {
+  [K in keyof D & keyof T]-?: Exclude<T[K], undefined> | D[K];
+};
+
+function withDefaults<T extends object, D extends Partial<T>>(
+  defaults: D,
+  supplied: T
+): Defaulted<T, D> {
+  return {
+    ...defaults,
+    ...Object.fromEntries(
+      Object.entries(supplied).filter(([, v]) => v !== undefined)
+    ),
+  } as Defaulted<T, D>;
 }

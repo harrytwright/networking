@@ -372,11 +372,21 @@ export class BaseServer<
         })
 
         break
-      case STATES.connecting:
-        this.once('open', function () {
-          _this.close(callback)
-        })
+      case STATES.connecting: {
+        const onConnected = () => {
+          _this.removeListener(STATES.disconnected, onDisconnected)
+          _this._close(callback)
+        }
+
+        const onDisconnected = () => {
+          _this.removeListener(STATES.connected, onConnected)
+          _this._close(callback)
+        }
+
+        this.once(STATES.connected, onConnected)
+        this.once(STATES.disconnected, onDisconnected)
         break
+      }
 
       case STATES.disconnecting:
         this.once('close', function () {

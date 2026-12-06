@@ -7,7 +7,9 @@
     "test": "jest",
     "test:coverage": "jest --coverage",
     "prepublishOnly": "npm run build",
-    "build": "tsc && cp ./lib/index.d.ts build/index.d.ts"
+    "build": "tsc && cp ./lib/index.d.ts build/index.d.ts",
+    "lint": "standard",
+    "lint:fix": "standard --fix"
   },
   "keywords": [
     "http",

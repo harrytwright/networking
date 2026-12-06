@@ -124,7 +124,52 @@ describe('Networking', function () {
     expect(networking.server).not.toBeUndefined()
     expect(networking.server).toBeInstanceOf(HTTPServer)
     expect(networking).toBeInstanceOf(Networking)
+    expect(networking.shutdownTimeout).toEqual(3000)
   });
+
+  test('should accept partial networking options', function () {
+    const networking = new Networking({ shutdownTimeout: 5000 })
+    expect(networking.shutdownTimeout).toEqual(5000)
+  })
+
+  describe('.estimatedTimeout', function () {
+    test('should use the shutdown timeout without closures', function () {
+      const networking = new Networking({ shutdownTimeout: 5000 })
+      expect(networking.estimatedTimeout).toEqual(5000)
+
+      networking.shutdownTimeout = 8000
+      expect(networking.estimatedTimeout).toEqual(8000)
+    })
+
+    test('should allow the longest pending closure its timeout and grace period', function () {
+      const networking = new Networking()
+      expect(networking.closure(() => {}, 4000)).toBe(networking)
+      networking.closure(() => {}, 2000)
+      expect(networking.estimatedTimeout).toEqual(5000)
+    })
+
+    test('should keep the shutdown timeout for shorter closures', function () {
+      const networking = new Networking()
+      networking.closure(() => {}, 1000)
+      expect(networking.estimatedTimeout).toEqual(3000)
+    })
+  })
+
+  describe('.closure()', function () {
+    test('should keep the shutdown timeout for a closure with its timer disabled', function () {
+      const networking = new Networking({ shutdownTimeout: 1500 })
+      networking.closure(() => {}, 0)
+      expect(networking.estimatedTimeout).toEqual(1500)
+    })
+
+    test.each([-1, NaN, Infinity, -Infinity])('should reject invalid timeout %s', function (timeout) {
+      const networking = new Networking()
+      expect(() => networking.closure(() => {}, timeout)).toThrow(TypeError)
+      expect(() => networking.closure(() => {}, timeout))
+        .toThrow('closure timeout must be a non-negative finite number')
+      expect(networking.estimatedTimeout).toEqual(3000)
+    })
+  })
 
   describe('.listen()', function () {
     test('should throw if net listener is passed as arguments', function() {
@@ -248,6 +293,72 @@ describe('Networking', function () {
         } catch (err) {}
       }
     });
+
+    test('should watch signals only until shutdown', async function () {
+      networking = new Networking({ shutdownTimeout: 5000 })
+      expect(networking.isWatchingSignals).toBe(false)
+
+      await networking.listen((req, res) => {})
+      expect(networking.isWatchingSignals).toBe(true)
+
+      const code = await new Promise<number>(resolve => {
+        const dryRun = (code: number) => resolve(code)
+        // @ts-expect-error dryRun is only available during testing
+        networking.shutdown('reason', dryRun)
+      })
+
+      expect(code).toEqual(0)
+      expect(networking.isWatchingSignals).toBe(false)
+    })
+
+    test('should allow a slow closure to finish within its configured timeout', async function () {
+      networking = new Networking()
+      networking.shutdownTimeout = 1000
+      networking.closure(done => setTimeout(done, 1500), 2500)
+      expect(networking.estimatedTimeout).toEqual(3500)
+      await networking.listen((req, res) => {})
+
+      const code = await new Promise<number>(resolve => {
+        const dryRun = (code: number) => resolve(code)
+        // @ts-expect-error dryRun is only available during testing
+        networking.shutdown('reason', dryRun)
+      })
+
+      expect(code).toEqual(0)
+    })
+
+    test('should fail a closure that exceeds its configured timeout', async function () {
+      networking = new Networking()
+      let timer: ReturnType<typeof setTimeout> | undefined
+      networking.closure(done => {
+        timer = setTimeout(done, 1000)
+      }, 300)
+      await networking.listen((req, res) => {})
+
+      try {
+        const code = await new Promise<number>(resolve => {
+          const dryRun = (code: number) => resolve(code)
+          // @ts-expect-error dryRun is only available during testing
+          networking.shutdown('reason', dryRun)
+        })
+
+        expect(code).toEqual(1)
+      } finally {
+        clearTimeout(timer)
+      }
+    })
+
+    test('should promptly fail shutdown when closing a server that is not running', async function () {
+      networking = new Networking({ shutdownTimeout: 10000 })
+
+      const code = await new Promise<number>(resolve => {
+        const dryRun = (code: number) => resolve(code)
+        // @ts-expect-error dryRun is only available during testing
+        networking.shutdown('reason', dryRun)
+      })
+
+      expect(code).toEqual(1)
+    })
 
     test('should shutdown manually', function (done) {
       let dryRun = (code: number) => {
