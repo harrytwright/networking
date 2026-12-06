@@ -12,20 +12,26 @@ on:
 jobs:
   build:
     strategy:
+      fail-fast: false
       matrix:
-        node-version: [ 14.x, 16.x, 18.x, 19.x ]
+        node-version: [ 14.x, 16.x, 18.x, 20.x, 22.x, 24.x ]
         os: [ macos-latest, ubuntu-latest, windows-latest ]
+        include:
+          - node-version: 14.x
+            os: macos-latest
+            architecture: x64
 
     runs-on: ${{ matrix.os }}
 
     steps:
-    - uses: actions/checkout@v3
+    - uses: actions/checkout@v5
     -
       name: Use Node.js ${{ matrix.node-version }}
-      uses: actions/setup-node@v3
+      uses: actions/setup-node@v5
       with:
         always-auth: true
         node-version: ${{ matrix.node-version }}
+        architecture: ${{ matrix.architecture }}
         registry-url: https://registry.npmjs.org
     - run: npm ci
       env:
