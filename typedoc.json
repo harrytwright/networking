@@ -1,0 +1,69 @@
+{
+  "$schema": "https://typedoc.org/schema.json",
+  "name": "@harrytwright/networking",
+  "entryPoints": [
+    "lib/index.ts"
+  ],
+  "readme": "README.md",
+  "out": "site",
+  "projectDocuments": [
+    "docs/getting-started.md",
+    "docs/servers.md",
+    "docs/shutdown.md",
+    "docs/logging.md",
+    "typedoc/changelog.md"
+  ],
+  "sort": [
+    "kind",
+    "instance-first",
+    "alphabetical-ignoring-documents"
+  ],
+  "groupOrder": [
+    "Guides",
+    "Releases",
+    "*"
+  ],
+  "navigation": {
+    "includeCategories": false,
+    "includeGroups": true,
+    "includeFolders": false,
+    "excludeReferences": true
+  },
+  "navigationLinks": {
+    "GitHub": "https://github.com/harrytwright/networking",
+    "npm": "https://www.npmjs.com/package/@harrytwright/networking"
+  },
+  "sidebarLinks": {
+    "GitHub": "https://github.com/harrytwright/networking",
+    "npm": "https://www.npmjs.com/package/@harrytwright/networking"
+  },
+  "hostedBaseUrl": "https://harrytwright.github.io/networking/",
+  "githubPages": true,
+  "includeVersion": true,
+  "excludePrivate": true,
+  "excludeProtected": false,
+  "excludeInternal": true,
+  "excludeExternals": true,
+  "searchInComments": true,
+  "searchInDocuments": true,
+  "validation": {
+    "notExported": true,
+    "invalidLink": true,
+    "rewrittenLink": true,
+    "notDocumented": false
+  },
+  "plugin": [
+    "typedoc-plugin-missing-exports",
+    "./typedoc/hide-accessor-exports.mjs"
+  ],
+  "placeInternalsInOwningModule": true,
+  "alwaysCreateEntryPointModule": false,
+  "exclude": [
+    "lib/signal-watcher.ts",
+    "lib/utils/create-port.ts",
+    "lib/utils/emitter.ts",
+    "lib/utils/logger.ts",
+    "lib/utils/promise-or-callback.ts",
+    "lib/utils/unsupported.ts"
+  ]
+}
