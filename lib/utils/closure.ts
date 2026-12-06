@@ -48,7 +48,7 @@ export class Closure {
 
   #timeout: number
 
-  #timer?: NodeJS.Timer
+  #timer?: NodeJS.Timeout
 
   #callback?: JSErrorCallback
 

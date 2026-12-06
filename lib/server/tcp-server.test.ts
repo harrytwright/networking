@@ -202,7 +202,7 @@ describe('TCPServer', function () {
         const client = net.createConnection({ port }, () => {})
 
         client.once('close', () => {
-          expect(fn).toBeCalledTimes(1)
+          expect(fn).toHaveBeenCalledTimes(1)
           done()
         })
 

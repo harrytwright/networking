@@ -11,7 +11,9 @@ Networking for advtr services in one location
 
 ### Prerequisites
 
-- Node version >= 14
+- Node version >= 20
+
+> Node 14, 16 and 18 should still work. CI only checks that the built package loads on them, the tests run on Node 20 and later.
 
 > For < 14 please use `npm install --tag lts @harrytwright/networking`. Please note this is th previous version of the system
 

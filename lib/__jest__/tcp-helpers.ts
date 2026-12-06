@@ -21,7 +21,8 @@ function listener (command: Command) {
       // Listen just for the packet, if we never get it we'll just time out via jest
       // please note this is very, very basic, with no concept of working w/ larger than
       // small strings
-      command.op === 'listen' && socket.on('data', buffer => {
+      command.op === 'listen' && socket.on('data', data => {
+        const buffer = Buffer.isBuffer(data) ? data : Buffer.from(data)
         if (buffer.compare(command.packet) === 0) {
           command.onResponse && command.onResponse(buffer)
         }

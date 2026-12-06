@@ -440,7 +440,7 @@ describe('Networking', function () {
     });
 
     test('should return `1` when closure fails to close', function(done) {
-      let timer: NodeJS.Timer
+      let timer: NodeJS.Timeout
 
       let dryRun = (code: number) => {
         expect(code).toEqual(1)
