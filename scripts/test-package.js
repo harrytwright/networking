@@ -12,9 +12,13 @@ const checks = [
 ]
 
 for (const args of checks) {
+  const command = `node ${args.map(arg => path.basename(arg)).join(' ')}`
   const { status } = spawnSync(process.execPath, args, { cwd: packageTestsDirectory, stdio: 'inherit' })
   if (status !== 0) {
-    console.error(`Package check failed: node ${args.map(arg => path.basename(arg)).join(' ')}`)
+    console.error(`Package check failed: ${command}`)
     process.exit(1)
   }
+  console.log(`Package check passed: ${command}`)
 }
+
+console.log(`All ${checks.length} package checks passed`)
