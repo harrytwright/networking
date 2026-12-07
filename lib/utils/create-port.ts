@@ -43,10 +43,9 @@ export function createPort (): number
 export function createPort (val: string | number): string | number
 export function createPort (val?: string | number): string | number {
   // If we don't get a value, or invalid value is passed, we should return a random value
-  if (val == null || !['string', 'number'].includes(typeof val)) { return getRandomInt(DEFAULT_PORT_RANGE.min, DEFAULT_PORT_RANGE.max) }
+  if (!val || !['string', 'number'].includes(typeof val)) { return getRandomInt(DEFAULT_PORT_RANGE.min, DEFAULT_PORT_RANGE.max) }
 
-  const normalised = normalise(val)
-  return normalised === 0 ? normalised : normalised || getRandomInt(DEFAULT_PORT_RANGE.min, DEFAULT_PORT_RANGE.max)
+  return normalise(val) || getRandomInt(DEFAULT_PORT_RANGE.min, DEFAULT_PORT_RANGE.max)
 }
 
 export function createDefaultPort (): number {

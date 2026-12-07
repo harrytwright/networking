@@ -9,10 +9,6 @@ describe('create-port', function () {
     jest.restoreAllMocks()
   })
 
-  test('should preserve port 0', function () {
-    expect(createPort(0)).toBe(0)
-  })
-
   test('should include the maximum random port', function () {
     jest.spyOn(Math, 'random').mockReturnValue(0.9999999)
 

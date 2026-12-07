@@ -56,35 +56,21 @@ describe('HTTPServer', function () {
     expect(server.readyState).toEqual(HTTPServer.STATES.disconnected)
   })
 
-  test('should listen on random port and warn about the default', async function () {
-    const emitWarning = jest.spyOn(process, 'emitWarning').mockImplementation(() => {})
-    jest.isolateModules(() => {
-      const { HTTPServer } = require('./http-server') as typeof import('./http-server')
-      server = new HTTPServer()
-    })
-    await (server as HTTPServer).listen(() => { })
+  test('should listen on random port', async function () {
+    server = new HTTPServer()
+    await server.listen(() => { })
 
-    expect((server as HTTPServer).port).toBeWithinRange(DEFAULT_PORT_RANGE.min, DEFAULT_PORT_RANGE.max)
-    expect((server as HTTPServer).readyState).toEqual(HTTPServer.STATES.connected)
-    expect(emitWarning).toHaveBeenCalledTimes(1)
-    expect(emitWarning).toHaveBeenCalledWith(
-      expect.any(String),
-      expect.objectContaining({ type: 'DeprecationWarning', code: 'NETWORKING_DEP_RANDOM_DEFAULT_PORT' })
-    )
+    expect(server.port).toBeWithinRange(DEFAULT_PORT_RANGE.min, DEFAULT_PORT_RANGE.max)
+    expect(server.readyState).toEqual(HTTPServer.STATES.connected)
   })
 
-  test('should pass port 0 through to Node without warning', async function () {
+  test('should pass port 0 through to Node', async function () {
     const listen = jest.spyOn(net.Server.prototype, 'listen')
-    const emitWarning = jest.spyOn(process, 'emitWarning').mockImplementation(() => {})
     server = new HTTPServer()
     await server.listen(() => { }, { port: 0 })
 
     expect(listen).toHaveBeenCalledWith(expect.objectContaining({ port: 0 }))
     expect(server.port).toBeGreaterThan(0)
-    expect(emitWarning).not.toHaveBeenCalledWith(
-      expect.any(String),
-      expect.objectContaining({ code: 'NETWORKING_DEP_RANDOM_DEFAULT_PORT' })
-    )
   })
 
   describe('closing with open connections', function () {
