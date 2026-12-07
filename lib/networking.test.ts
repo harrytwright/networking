@@ -173,6 +173,8 @@ describe('Networking', function () {
 
   describe('.listen()', function () {
     test('should throw if net listener is passed as arguments', function() {
+      const signals = ['SIGINT', 'SIGQUIT', 'SIGUSR2', 'SIGTERM']
+      const listenerCounts = signals.map(signal => process.listenerCount(signal))
       const networking = new Networking()
       expect(networking.server).not.toBeUndefined()
       expect(networking.server).toBeInstanceOf(HTTPServer)
@@ -181,6 +183,8 @@ describe('Networking', function () {
 
       // @ts-ignore
       expect(() => networking.listen(listener, {})).toThrow('Unable to process server type')
+      expect(signals.map(signal => process.listenerCount(signal))).toEqual(listenerCounts)
+      expect(networking.isWatchingSignals).toBe(false)
     });
 
     test('should fire up valid server', function(done) {
@@ -344,11 +348,15 @@ describe('Networking', function () {
     });
 
     test('should watch signals only until shutdown', async function () {
+      const signals = ['SIGINT', 'SIGQUIT', 'SIGUSR2', 'SIGTERM']
+      const listenerCounts = signals.map(signal => process.listenerCount(signal))
       networking = new Networking({ shutdownTimeout: 5000 })
       expect(networking.isWatchingSignals).toBe(false)
 
       await networking.listen((req, res) => {})
       expect(networking.isWatchingSignals).toBe(true)
+      expect(signals.map(signal => process.listenerCount(signal)))
+        .toEqual(listenerCounts.map(count => count + 1))
 
       const code = await new Promise<number>(resolve => {
         const dryRun = (code: number) => resolve(code)
@@ -358,6 +366,7 @@ describe('Networking', function () {
 
       expect(code).toEqual(0)
       expect(networking.isWatchingSignals).toBe(false)
+      expect(signals.map(signal => process.listenerCount(signal))).toEqual(listenerCounts)
     })
 
     test('should allow a slow closure to finish within its configured timeout', async function () {

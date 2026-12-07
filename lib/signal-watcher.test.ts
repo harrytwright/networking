@@ -41,6 +41,38 @@ describe('signal', function () {
     if (watcher && watcher.isListening) watcher.stop()
   })
 
+  describe('process signal handlers', function () {
+    const signals = ['SIGINT', 'SIGQUIT', 'SIGUSR2', 'SIGTERM']
+
+    test('should remove only its own handlers when stopped', function () {
+      const otherListener = () => {}
+      signals.forEach(signal => process.on(signal, otherListener))
+      const listenerCounts = signals.map(signal => process.listenerCount(signal))
+
+      try {
+        watcher = new SignalWatcher({ listener: () => {} })
+        expect(watcher.listen()).toBe(watcher)
+        expect(signals.map(signal => process.listenerCount(signal)))
+          .toEqual(listenerCounts.map(count => count + 1))
+
+        expect(watcher.stop()).toBe(true)
+        expect(signals.map(signal => process.listenerCount(signal))).toEqual(listenerCounts)
+        signals.forEach(signal => expect(process.listeners(signal)).toContain(otherListener))
+      } finally {
+        signals.forEach(signal => process.removeListener(signal, otherListener))
+      }
+    })
+
+    test('should add only one handler per signal when already listening', function () {
+      const listenerCounts = signals.map(signal => process.listenerCount(signal))
+      watcher = new SignalWatcher({ listener: () => {} }).listen()
+
+      expect(watcher.listen()).toBe(watcher)
+      expect(signals.map(signal => process.listenerCount(signal)))
+        .toEqual(listenerCounts.map(count => count + 1))
+    })
+  })
+
   describe('listening to custom signals', function () {
     test('should call the listener', function (done) {
       const listener = (signal: string) => {

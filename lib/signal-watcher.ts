@@ -22,6 +22,8 @@ export class SignalWatcher {
 
   private readonly listener: (signal: string) => void
 
+  private readonly processHandlers: Map<() => void, string> = new Map()
+
   private listening: boolean = false
 
   get isListening (): boolean {
@@ -40,13 +42,17 @@ export class SignalWatcher {
   }
 
   listen (): SignalWatcher {
+    if (this.listening) { return this }
+
     this.signals.forEach(function (this: SignalWatcher, signal: string) {
       this.emitter.once(signal, this.listener)
 
       const self = this
-      process.once(signal, () => {
+      const handler = () => {
         self.emitter.emit(signal, signal)
-      })
+      }
+      this.processHandlers.set(handler, signal)
+      process.once(signal, handler)
     }, this)
 
     this.listening = true
@@ -55,6 +61,11 @@ export class SignalWatcher {
 
   stop (): boolean {
     if (!this.listening) { return false }
+
+    this.processHandlers.forEach((signal, handler) => {
+      process.removeListener(signal, handler)
+    })
+    this.processHandlers.clear()
 
     this.signals.forEach(function (this: SignalWatcher, signal: string) {
       this.emitter.removeAllListeners(signal)
