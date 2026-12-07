@@ -154,7 +154,6 @@ export class Networking {
     optsOrCallback?: net.ListenOptions | JSCallback<HTTPServer>,
     callback?: Optional<JSCallback<HTTPServer>>): void | Promise<HTTPServer> {
     const server = this.server
-    this.signalWatcher.listen()
 
     // May as well use the arguments function here to guarantee it's the correct values.
     // We can ignore type as if it's not correct the error will be thrown regardless
@@ -165,6 +164,8 @@ export class Networking {
     if (e != null) {
       throw e
     }
+
+    this.signalWatcher.listen()
 
     // @ts-expect-error
     return (server).listen(l as http.RequestListener, o, c)
