@@ -284,6 +284,7 @@ export class BaseServer<
 
     if (server.listening) {
       warn('server:setRawServer', { }, 'The server was already listening when attached, so the wrapper treats it as connected at once. Sockets accepted before attaching are not tracked and may not close gracefully.')
+
       this.onListening()
       return this
     }
@@ -328,6 +329,7 @@ export class BaseServer<
     if (onListenError) {
       this.server?.removeListener('error', onListenError)
     }
+
     this.server?.on('error', (err) => this.emit('error', err))
 
     this.readyState = STATES.connected
@@ -339,6 +341,7 @@ export class BaseServer<
   // i.e: New ports, or waiting for an old one to close first
   private onError (error: Error, shouldEmit: boolean = false) {
     warn('sever:onError', error)
+
     if (shouldEmit) {
       this.emit('error', error)
     }

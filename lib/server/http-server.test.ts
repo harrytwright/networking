@@ -43,18 +43,9 @@ describe('HTTPServer', function () {
         attachedServer!.close(err => err ? reject(err) : resolve())
       })
     }
+
     attachedServer = undefined
   })
-
-  // beforeAll(function () {
-  //   process.on('log', console.log)
-  //   process.on('uncaughtException', console.error)
-  // })
-  //
-  // afterAll(function () {
-  //   process.removeListener('log', console.log)
-  //   process.removeListener('uncaughtException', console.error)
-  // })
 
   test('should create valid server object', function () {
     server = new HTTPServer()
