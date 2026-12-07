@@ -343,6 +343,42 @@ describe('Networking', function () {
       }
     });
 
+    test('should finish an in-flight HTTP response during shutdown', async function () {
+      networking = new Networking()
+      let responseTimer: ReturnType<typeof setTimeout> | undefined
+      let requestReceived!: () => void
+      const received = new Promise<void>(resolve => { requestReceived = resolve })
+      await networking.listen((req, res) => {
+        responseTimer = setTimeout(() => res.end('done'), 250)
+        requestReceived()
+      })
+
+      try {
+        const response = new Promise<{ statusCode: number | undefined, body: string }>((resolve, reject) => {
+          const req = http.get({ port: networking.server.port!, agent: false }, res => {
+            let body = ''
+            res.on('data', chunk => { body += chunk })
+            res.once('error', reject)
+            res.once('end', () => resolve({ statusCode: res.statusCode, body }))
+          })
+          req.once('error', reject)
+        })
+        await received
+        const shutdown = new Promise<number>(resolve => {
+          const dryRun = (code: number) => resolve(code)
+          // @ts-expect-error dryRun is only available during testing
+          networking.shutdown('reason', dryRun)
+        })
+        const [result, code] = await Promise.all([response, shutdown])
+
+        expect(result.statusCode).toBe(200)
+        expect(result.body).toBe('done')
+        expect(code).toBe(0)
+      } finally {
+        clearTimeout(responseTimer)
+      }
+    })
+
     test('should watch signals only until shutdown', async function () {
       networking = new Networking({ shutdownTimeout: 5000 })
       expect(networking.isWatchingSignals).toBe(false)
