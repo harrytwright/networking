@@ -10,7 +10,7 @@ import { EventEmitter } from "events";
 import listener from "@harrytwright/cron-protocol";
 
 import { TCPServer } from './tcp-server'
-import { createPort, DEFAULT_PORT_RANGE } from "../utils/create-port";
+import { DEFAULT_PORT_RANGE } from "../utils/create-port";
 
 const close = async (server: TCPServer) => {
   try {
@@ -44,6 +44,7 @@ describe('TCPServer', function () {
     }
     
     attachedServer = undefined
+    jest.restoreAllMocks()
   })
 
   test('should create valid server object', function () {
@@ -55,12 +56,35 @@ describe('TCPServer', function () {
     expect(server.readyState).toEqual(TCPServer.STATES.disconnected)
   })
 
-  test('should listen on random port', async function () {
-    server = new TCPServer()
-    await server.listen(() => { })
+  test('should listen on random port and warn about the default', async function () {
+    const emitWarning = jest.spyOn(process, 'emitWarning').mockImplementation(() => {})
+    jest.isolateModules(() => {
+      const { TCPServer } = require('./tcp-server') as typeof import('./tcp-server')
+      server = new TCPServer()
+    })
+    await (server as TCPServer).listen(() => { })
 
-    expect(server.port).toBeWithinRange(DEFAULT_PORT_RANGE.min, DEFAULT_PORT_RANGE.max)
-    expect(server.readyState).toEqual(TCPServer.STATES.connected)
+    expect((server as TCPServer).port).toBeWithinRange(DEFAULT_PORT_RANGE.min, DEFAULT_PORT_RANGE.max)
+    expect((server as TCPServer).readyState).toEqual(TCPServer.STATES.connected)
+    expect(emitWarning).toHaveBeenCalledTimes(1)
+    expect(emitWarning).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ type: 'DeprecationWarning', code: 'NETWORKING_DEP_RANDOM_DEFAULT_PORT' })
+    )
+  })
+
+  test('should pass port 0 through to Node without warning', async function () {
+    const listen = jest.spyOn(net.Server.prototype, 'listen')
+    const emitWarning = jest.spyOn(process, 'emitWarning').mockImplementation(() => {})
+    server = new TCPServer()
+    await server.listen(() => { }, { port: 0 })
+
+    expect(listen).toHaveBeenCalledWith(expect.objectContaining({ port: 0 }))
+    expect(server.port).toBeGreaterThan(0)
+    expect(emitWarning).not.toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ code: 'NETWORKING_DEP_RANDOM_DEFAULT_PORT' })
+    )
   })
 
   test('should emit connection once per socket on an attached server', async function () {
@@ -98,10 +122,9 @@ describe('TCPServer', function () {
   })
 
   test('should fail on multiple listen calls', async function () {
-    const port = createPort()
-
     server = new TCPServer()
-    await server.listen(() => { }, { port })
+    await server.listen(() => { }, { port: 0 })
+    const port = server.port!
     try {
       await server.listen(() => { }, { port })
       expect(true).toBeFalsy()
@@ -111,12 +134,11 @@ describe('TCPServer', function () {
   })
 
   test('should throw net.Server errors', async function () {
-    const port = createPort()
-
     server = []
 
     const initialServer = new TCPServer()
-    await initialServer.listen(() => { }, { port })
+    await initialServer.listen(() => { }, { port: 0 })
+    const port = initialServer.port!
     server.push(initialServer)
 
     try {
@@ -133,16 +155,15 @@ describe('TCPServer', function () {
   describe('listening', function () {
     test('should have working listeners', function (done) {
       const message = 'Hello World'
-      const port = createPort()
 
       server = new TCPServer()
       server.listen(waitFor(message, (buffer) => {
         expect(buffer.toString()).toEqual(message)
         done()
-      }), { port }, (err) => {
+      }), { port: 0 }, (err, server) => {
         expect(err).toBeNull()
 
-        const client = net.createConnection({ port })
+        const client = net.createConnection({ port: server!.port! })
         client.once('connect', () => {
           client.write(message)
         })
@@ -153,13 +174,12 @@ describe('TCPServer', function () {
 
     test('should have working writable listeners', function (done) {
       const message = 'Hello World'
-      const port = createPort()
 
       server = new TCPServer()
-      server.listen(write(message), { port }, (err) => {
+      server.listen(write(message), { port: 0 }, (err, server) => {
         expect(err).toBeNull()
 
-        const client = net.createConnection({ port })
+        const client = net.createConnection({ port: server!.port! })
         client.once('data', data => {
           expect(data.toString()).toEqual(message)
           done()
@@ -181,15 +201,14 @@ describe('TCPServer', function () {
      * */
     ;(process.platform === 'darwin' ? xtest : test)('ECONNRESET', function (done) {
       const message = 'Hello World'
-      const port = createPort()
 
       const server = new TCPServer()
       server.listen(() => {
         queueMicrotask(() => server.close())
-      }, { port }, (err) => {
+      }, { port: 0 }, (err, server) => {
         expect(err).toBeNull()
 
-        const client = net.createConnection({ port })
+        const client = net.createConnection({ port: server!.port! })
         client.once('ready', () => {
           client.write(message)
           client.write(message)
@@ -210,18 +229,17 @@ describe('TCPServer', function () {
 
     jest.retryTimes(3, { logErrorsBeforeRetry: true });
     test('should allow connections', function (done) {
-      const port = createPort()
       const fn = jest.fn((socket: net.Socket) => {
         socket.end()
       })
 
       server = new TCPServer()
-      server.listen(fn, { port }, (err, server) => {
+      server.listen(fn, { port: 0 }, (err, server) => {
         expect(err).toBeNull()
         expect(server).not.toBeNull()
         expect(server?.readyState).toEqual(TCPServer.STATES.connected)
 
-        const client = net.createConnection({ port }, () => {})
+        const client = net.createConnection({ port: server!.port! }, () => {})
 
         client.once('close', () => {
           expect(fn).toHaveBeenCalledTimes(1)
@@ -235,8 +253,6 @@ describe('TCPServer', function () {
     })
 
     test('should work with 3rd party listener function', function (done) {
-      const port = createPort()
-
       server = new TCPServer()
       server.listen(listener(socket => {
         socket.on('data', (value: { command: 'close' | string }) => {
@@ -244,11 +260,11 @@ describe('TCPServer', function () {
             done()
           }
         })
-      }), { port }, (err) => {
+      }), { port: 0 }, (err, server) => {
         expect(err).toBeNull()
 
         const client = new listener.Client()
-        client.connect({ port })
+        client.connect({ port: server!.port! })
 
         client.once('connect', () => {
           client.write({ command: 'close' })
@@ -259,8 +275,6 @@ describe('TCPServer', function () {
     })
 
     test('should work with 3rd party server', function (done) {
-      const port = createPort()
-
       const JSONProtoServer = new listener.Server()
       JSONProtoServer.on('data', (value: { command: 'close' | string }) => {
         if (value.command === 'close') {
@@ -273,9 +287,9 @@ describe('TCPServer', function () {
       server.setServer(JSONProtoServer)
       server.once('error', done)
 
-      JSONProtoServer.listen(port, () => {
+      JSONProtoServer.listen(0, () => {
         const client = new listener.Client()
-        client.connect({ port })
+        client.connect({ port: (JSONProtoServer.address() as net.AddressInfo).port })
 
         client.once('connect', () => {
           client.write({ command: 'close' })

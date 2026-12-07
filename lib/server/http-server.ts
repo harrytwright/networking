@@ -5,7 +5,7 @@ import { verbose } from '../utils/logger'
 import { BaseServer } from './base-server'
 import { JSErrorCallback } from '../types/callback'
 
-import { createPort } from '../utils/create-port'
+import { createDefaultPort } from '../utils/create-port'
 
 export class HTTPServer extends BaseServer<
 http.Server,
@@ -13,8 +13,8 @@ http.RequestListener,
 ListenOptions
 > {
   protected parseOptions (opts: ListenOptions): ListenOptions {
-    if (!opts.port && !opts.path) {
-      opts.port = createPort()
+    if (opts.port == null && !opts.path) {
+      opts.port = createDefaultPort()
     }
 
     return opts

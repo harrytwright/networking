@@ -12,7 +12,7 @@ import express from 'express'
 import request from 'supertest'
 
 import { HTTPServer } from './http-server'
-import { createPort, DEFAULT_PORT_RANGE } from "../utils/create-port";
+import { DEFAULT_PORT_RANGE } from "../utils/create-port";
 
 const close = async (server: HTTPServer) => {
   try {
@@ -45,6 +45,7 @@ describe('HTTPServer', function () {
     }
 
     attachedServer = undefined
+    jest.restoreAllMocks()
   })
 
   test('should create valid server object', function () {
@@ -55,12 +56,35 @@ describe('HTTPServer', function () {
     expect(server.readyState).toEqual(HTTPServer.STATES.disconnected)
   })
 
-  test('should listen on random port', async function () {
-    server = new HTTPServer()
-    await server.listen(() => { })
+  test('should listen on random port and warn about the default', async function () {
+    const emitWarning = jest.spyOn(process, 'emitWarning').mockImplementation(() => {})
+    jest.isolateModules(() => {
+      const { HTTPServer } = require('./http-server') as typeof import('./http-server')
+      server = new HTTPServer()
+    })
+    await (server as HTTPServer).listen(() => { })
 
-    expect(server.port).toBeWithinRange(DEFAULT_PORT_RANGE.min, DEFAULT_PORT_RANGE.max)
-    expect(server.readyState).toEqual(HTTPServer.STATES.connected)
+    expect((server as HTTPServer).port).toBeWithinRange(DEFAULT_PORT_RANGE.min, DEFAULT_PORT_RANGE.max)
+    expect((server as HTTPServer).readyState).toEqual(HTTPServer.STATES.connected)
+    expect(emitWarning).toHaveBeenCalledTimes(1)
+    expect(emitWarning).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ type: 'DeprecationWarning', code: 'NETWORKING_DEP_RANDOM_DEFAULT_PORT' })
+    )
+  })
+
+  test('should pass port 0 through to Node without warning', async function () {
+    const listen = jest.spyOn(net.Server.prototype, 'listen')
+    const emitWarning = jest.spyOn(process, 'emitWarning').mockImplementation(() => {})
+    server = new HTTPServer()
+    await server.listen(() => { }, { port: 0 })
+
+    expect(listen).toHaveBeenCalledWith(expect.objectContaining({ port: 0 }))
+    expect(server.port).toBeGreaterThan(0)
+    expect(emitWarning).not.toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ code: 'NETWORKING_DEP_RANDOM_DEFAULT_PORT' })
+    )
   })
 
   describe('closing with open connections', function () {
@@ -377,10 +401,9 @@ describe('HTTPServer', function () {
   })
 
   test('should fail on multiple listen calls', async function () {
-    const port = createPort()
-
     server = new HTTPServer()
-    await server.listen(() => { }, { port })
+    await server.listen(() => { }, { port: 0 })
+    const port = server.port!
     try {
       await server.listen(() => { }, { port })
       expect(true).toBeFalsy()
@@ -390,12 +413,11 @@ describe('HTTPServer', function () {
   })
 
   test('should throw net.Server errors', async function () {
-    const port = createPort()
-
     server = []
 
     const initialServer = new HTTPServer()
-    await initialServer.listen(() => { }, { port })
+    await initialServer.listen(() => { }, { port: 0 })
+    const port = initialServer.port!
     server.push(initialServer)
 
     try {
@@ -411,18 +433,17 @@ describe('HTTPServer', function () {
 
 
   test('should allow connections', function (done) {
-    const port = createPort()
     const fn = jest.fn((req, res: http.ServerResponse) => {
       res.end('<h1>Header</h1>')
     })
 
     server = new HTTPServer()
-    server.listen(fn, { port }, (err, server) => {
+    server.listen(fn, { port: 0 }, (err, server) => {
       expect(err).toBeNull()
       expect(server).not.toBeNull()
       expect(server?.readyState).toEqual(HTTPServer.STATES.connected)
 
-      const req = http.request({ port, hostname: 'localhost', method: 'GET' }, res => {
+      const req = http.request({ port: server!.port!, hostname: 'localhost', method: 'GET' }, res => {
         expect(fn).toHaveBeenCalledTimes(1)
         done()
       })
@@ -431,20 +452,18 @@ describe('HTTPServer', function () {
   })
 
   test('should work with express', function (done) {
-    const port = createPort()
-
     const app = express()
     app.get('/', (req, res) => {
       res.status(201).json({ hello: 'express' }).end()
     })
 
     server = new HTTPServer()
-    server.listen(app, { port }, (err, server) => {
+    server.listen(app, { port: 0 }, (err, server) => {
       expect(err).toBeNull()
       expect(server).not.toBeNull()
       expect(server?.readyState).toEqual(HTTPServer.STATES.connected)
 
-      const req = http.request({ port, hostname: 'localhost', method: 'GET' }, res => {
+      const req = http.request({ port: server!.port!, hostname: 'localhost', method: 'GET' }, res => {
         let buffer = ''
         res.on('data', data => {
           buffer += data
@@ -462,8 +481,6 @@ describe('HTTPServer', function () {
   })
 
   test('should work with fastify', function (done) {
-    const port = createPort()
-
     const fastify = Fastify({
       logger: false
     })
@@ -474,11 +491,11 @@ describe('HTTPServer', function () {
 
     server = new HTTPServer()
     server.setHTTP(fastify)
-    fastify.listen({ port }, (err, address) => {
+    fastify.listen({ port: 0 }, (err, address) => {
       expect(err).toBeNull()
       expect((server as HTTPServer).readyState).toEqual(HTTPServer.STATES.connected)
 
-      const req = http.request({ port, hostname: 'localhost', method: 'GET' }, res => {
+      const req = http.request({ port: (fastify.server.address() as net.AddressInfo).port, hostname: 'localhost', method: 'GET' }, res => {
         let buffer = ''
         res.on('data', data => {
           buffer += data
