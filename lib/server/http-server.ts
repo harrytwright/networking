@@ -7,22 +7,11 @@ import { JSErrorCallback } from '../types/callback'
 
 import { createPort } from '../utils/create-port'
 
-const DEFAULT_CLOSE_TIMEOUT_MS = 2000
-
 export class HTTPServer extends BaseServer<
 http.Server,
 http.RequestListener,
 ListenOptions
 > {
-  /**
-   * On close(), idle connections close at once and active responses may finish.
-   * Connections still open after closeTimeout milliseconds are forced closed.
-   * Infinity waits for every response to finish. Keep this below
-   * Networking#shutdownTimeout (default 3000) so shutdown can force stuck
-   * responses closed before its own deadline.
-   */
-  public closeTimeout: number = DEFAULT_CLOSE_TIMEOUT_MS
-
   protected parseOptions (opts: ListenOptions): ListenOptions {
     if (!opts.port && !opts.path) {
       opts.port = createPort()

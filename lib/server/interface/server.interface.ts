@@ -42,7 +42,7 @@ export interface IServer<
    * This function is asynchronous, the server is finally closed when all connections are ended and the server
    * emits a 'close' event.
    *
-   * An `HTTPServer` waits at most `closeTimeout` milliseconds (default 2000) for active responses to finish
+   * The server waits at most `closeTimeout` milliseconds (default 2000) for open connections to finish
    * and then forces the remaining connections closed.
    *
    * The optional callback will be called once the 'close' event occurs. Unlike that event, it will be called
