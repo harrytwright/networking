@@ -1,7 +1,7 @@
 import * as net from 'net'
 
 import { BaseServer } from './base-server'
-import { createPort } from '../utils/create-port'
+import { createDefaultPort } from '../utils/create-port'
 
 export type NetListener = ((socket: net.Socket) => void)
 
@@ -33,8 +33,8 @@ export class TCPServer extends BaseServer<net.Server, NetListener, net.ListenOpt
   }
 
   protected parseOptions (opts: net.ListenOptions): net.ListenOptions {
-    if (!opts.port && !opts.path) {
-      opts.port = createPort()
+    if (opts.port == null && !opts.path) {
+      opts.port = createDefaultPort()
     }
 
     if (opts.path) {

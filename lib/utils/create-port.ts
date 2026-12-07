@@ -8,6 +8,8 @@ export const DEFAULT_PORT_RANGE: Bounds = {
   max: 39999
 }
 
+let hasWarnedAboutRandomDefaultPort = false
+
 function normalise (val: string | number): string | number | void {
   let port
 
@@ -31,7 +33,7 @@ function normalise (val: string | number): string | number | void {
 function getRandomInt (min: number, max: number): number {
   min = Math.ceil(min)
   max = Math.floor(max)
-  return Math.floor(Math.random() * (max - min) + min) // The maximum is exclusive and the minimum is inclusive
+  return Math.floor(Math.random() * (max - min + 1) + min) // The maximum and minimum are inclusive
 }
 
 /**
@@ -44,4 +46,16 @@ export function createPort (val?: string | number): string | number {
   if (!val || !['string', 'number'].includes(typeof val)) { return getRandomInt(DEFAULT_PORT_RANGE.min, DEFAULT_PORT_RANGE.max) }
 
   return normalise(val) || getRandomInt(DEFAULT_PORT_RANGE.min, DEFAULT_PORT_RANGE.max)
+}
+
+export function createDefaultPort (): number {
+  if (!hasWarnedAboutRandomDefaultPort) {
+    hasWarnedAboutRandomDefaultPort = true
+    process.emitWarning(
+      `Calling listen() without a port or path picks a random port between ${DEFAULT_PORT_RANGE.min} and ${DEFAULT_PORT_RANGE.max}. A future release will default to port 0 so the operating system assigns a free port. Pass { port: 0 } to listen() to opt in now.`,
+      { type: 'DeprecationWarning', code: 'NETWORKING_DEP_RANDOM_DEFAULT_PORT' }
+    )
+  }
+
+  return createPort()
 }
