@@ -50,10 +50,10 @@ ListenOptions
       if (res != null) closeConnectionAfterResponse(res)
     }
 
-    const onRequest: http.RequestListener = (req, res) => closeConnectionAfterResponse(res)
+    const onRequest: http.RequestListener = (_, res) => closeConnectionAfterResponse(res)
     server.prependListener('request', onRequest)
 
-    let closeTimer: ReturnType<typeof setTimeout> | undefined
+    let closeTimer: NodeJS.Timeout | undefined
     if (Number.isFinite(this.closeTimeout)) {
       closeTimer = setTimeout(() => server.closeAllConnections(), this.closeTimeout)
       closeTimer.unref()
@@ -62,6 +62,7 @@ ListenOptions
     verbose('http-server:doClose', { sockets: this.sockets.size }, 'Attempting to close %s sockets', this.sockets.size)
     server.close(err => {
       clearTimeout(closeTimer)
+
       server.removeListener('request', onRequest)
       callback(err)
     })
