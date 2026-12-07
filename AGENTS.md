@@ -10,6 +10,19 @@
 - Never add `Co-Authored-By` or other AI attribution trailers to commits or pull requests and never GPG-sign agent
   commits.
 
+### PR descriptions
+
+**Required:** Read `.github/pull_request_template.md` and use its exact section structure. Do not invent a different format.
+Invoke `/writing-pr-descriptions` before writing the body — it carries the shape rules.
+Always fill the `## 🤖 Agent context` section, including the exact model that wrote the code.
+NEVER put sensitive information in a PR description or comment. A user may share sensitive data in an agent session; none of it belongs on the PR.
+
+### Rules
+
+- Scope is optional but encouraged when the change is specific to a feature area
+- Description should be lowercase and not end with a period
+- Keep the first line under 72 characters
+
 ## Code
 
 - Prefer self-documenting code through strings and variable names to new explanatory comments.
