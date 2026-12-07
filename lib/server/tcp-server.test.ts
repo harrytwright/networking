@@ -23,6 +23,7 @@ const close = async (server: TCPServer) => {
 describe('TCPServer', function () {
 
   let server: TCPServer | TCPServer[]
+  let attachedServer: net.Server | undefined
   let fileName: PathLike
 
   afterEach(async function ()  {
@@ -35,17 +36,15 @@ describe('TCPServer', function () {
         await close(server)
       }
     }
-  })
 
-  // beforeAll(function () {
-  //   process.on('log', console.log)
-  //   process.on('uncaughtException', console.error)
-  // })
-  //
-  // afterAll(function () {
-  //   process.removeListener('log', console.log)
-  //   process.removeListener('uncaughtException', console.error)
-  // })
+    if (attachedServer?.listening) {
+      await new Promise<void>((resolve, reject) => {
+        attachedServer!.close(err => err ? reject(err) : resolve())
+      })
+    }
+    
+    attachedServer = undefined
+  })
 
   test('should create valid server object', function () {
     server = new TCPServer()
@@ -62,6 +61,29 @@ describe('TCPServer', function () {
 
     expect(server.port).toBeWithinRange(DEFAULT_PORT_RANGE.min, DEFAULT_PORT_RANGE.max)
     expect(server.readyState).toEqual(TCPServer.STATES.connected)
+  })
+
+  test('should emit connection once per socket on an attached server', async function () {
+    const raw = net.createServer(socket => socket.end())
+    attachedServer = raw
+    server = new TCPServer()
+    server.setServer(raw)
+    const onConnection = jest.fn()
+    server.on('connection', onConnection)
+
+    await new Promise<void>((resolve, reject) => {
+      raw.once('error', reject)
+      raw.listen(0, resolve)
+    })
+
+    await new Promise<void>((resolve, reject) => {
+      const client = net.connect({ port: (raw.address() as net.AddressInfo).port })
+      client.once('connect', () => client.end())
+      client.once('error', reject)
+      client.once('close', () => resolve())
+    })
+
+    expect(onConnection).toHaveBeenCalledTimes(1)
   })
 
   test('should listen on random pipe', async function () {

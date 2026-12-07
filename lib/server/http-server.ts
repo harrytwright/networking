@@ -58,6 +58,11 @@ ListenOptions
     const exit = () => {
       verbose('http-server:doClose', { attempt }, 'took %s %s to close gracefully', attempt, attempt > 1 || attempt == 0 ? 'attempts' : 'attempt')
       this.server?.close(callback)
+
+      // Force any connections created prior to our handling of the socket lifecycle to be closed.
+      // According to the docs, placed here to avoid race conditions where new connections are created between a call
+      // to this and a call to server.close
+      this.server?.closeAllConnections()
     }
 
     const next = (i: number) => {

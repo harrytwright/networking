@@ -25,6 +25,7 @@ const close = async (server: HTTPServer) => {
 describe('HTTPServer', function () {
 
   let server: HTTPServer | HTTPServer[]
+  let attachedServer: http.Server | undefined
 
   afterEach(async function ()  {
     if (server != null) {
@@ -36,17 +37,15 @@ describe('HTTPServer', function () {
         await close(server)
       }
     }
-  })
 
-  // beforeAll(function () {
-  //   process.on('log', console.log)
-  //   process.on('uncaughtException', console.error)
-  // })
-  //
-  // afterAll(function () {
-  //   process.removeListener('log', console.log)
-  //   process.removeListener('uncaughtException', console.error)
-  // })
+    if (attachedServer?.listening) {
+      await new Promise<void>((resolve, reject) => {
+        attachedServer!.close(err => err ? reject(err) : resolve())
+      })
+    }
+
+    attachedServer = undefined
+  })
 
   test('should create valid server object', function () {
     server = new HTTPServer()
@@ -62,6 +61,126 @@ describe('HTTPServer', function () {
 
     expect(server.port).toBeWithinRange(DEFAULT_PORT_RANGE.min, DEFAULT_PORT_RANGE.max)
     expect(server.readyState).toEqual(HTTPServer.STATES.connected)
+  })
+
+  describe('attached servers', function () {
+    test('should emit connection once per socket on an attached server', async function () {
+      const raw = http.createServer((req, res) => res.end())
+      attachedServer = raw
+      server = new HTTPServer()
+      server.setHTTP(raw)
+      const onConnection = jest.fn()
+      server.on('connection', onConnection)
+
+      await new Promise<void>((resolve, reject) => {
+        raw.once('error', reject)
+        raw.listen(0, resolve)
+      })
+
+      await new Promise<void>((resolve, reject) => {
+        const req = http.get({ port: (raw.address() as net.AddressInfo).port, agent: false }, res => {
+          res.once('error', reject)
+          res.once('end', resolve)
+          res.resume()
+        })
+        req.once('error', reject)
+      })
+
+      expect(onConnection).toHaveBeenCalledTimes(1)
+    })
+
+    test("should keep the consumer's error listeners after listening", async function () {
+      const raw = http.createServer()
+      attachedServer = raw
+      const onConsumerError = jest.fn()
+      raw.on('error', onConsumerError)
+      server = new HTTPServer()
+      server.setHTTP(raw)
+      const onWrapperError = jest.fn()
+      server.on('error', onWrapperError)
+
+      await new Promise<void>((resolve, reject) => {
+        raw.once('error', reject)
+        raw.listen(0, resolve)
+      })
+
+      const error = new Error('boom')
+      raw.emit('error', error)
+
+      expect(onConsumerError).toHaveBeenCalledTimes(1)
+      expect(onConsumerError).toHaveBeenCalledWith(error)
+      expect(onWrapperError).toHaveBeenCalledTimes(1)
+      expect(onWrapperError).toHaveBeenCalledWith(error)
+    })
+
+    test('should close an attached server that was already listening', async function () {
+      const raw = http.createServer()
+      attachedServer = raw
+      await new Promise<void>((resolve, reject) => {
+        raw.once('error', reject)
+        raw.listen(0, resolve)
+      })
+
+      server = new HTTPServer()
+      const onListening = jest.fn()
+      server.on('listening', onListening)
+      server.setHTTP(raw)
+
+      expect(server.readyState).toEqual(HTTPServer.STATES.connected)
+      expect(onListening).toHaveBeenCalledTimes(1)
+
+      await server.close()
+
+      expect(raw.listening).toBe(false)
+      expect(server.readyState).toEqual(HTTPServer.STATES.closed)
+    })
+
+    test('should only log errors from an already listening server attached with emitErrors off', async function () {
+      const raw = http.createServer()
+      attachedServer = raw
+      await new Promise<void>((resolve, reject) => {
+        raw.once('error', reject)
+        raw.listen(0, resolve)
+      })
+
+      server = new HTTPServer()
+      server.setHTTP(raw, false)
+
+      expect(() => raw.emit('error', new Error('boom'))).not.toThrow()
+    })
+
+    test('should forward errors once from an already listening server attached with emitErrors on', async function () {
+      const raw = http.createServer()
+      attachedServer = raw
+      await new Promise<void>((resolve, reject) => {
+        raw.once('error', reject)
+        raw.listen(0, resolve)
+      })
+
+      server = new HTTPServer()
+      server.setHTTP(raw)
+      const onWrapperError = jest.fn()
+      server.on('error', onWrapperError)
+      const error = new Error('boom')
+
+      raw.emit('error', error)
+
+      expect(onWrapperError).toHaveBeenCalledTimes(1)
+      expect(onWrapperError).toHaveBeenCalledWith(error)
+    })
+
+    test('should forward errors after listening on a server it created', async function () {
+      server = new HTTPServer()
+      await server.listen(() => {})
+      const onError = jest.fn()
+      server.on('error', onError)
+      const error = new Error('boom')
+
+      server.raw!.emit('error', error)
+
+      expect(onError).toHaveBeenCalledTimes(1)
+      expect(onError).toHaveBeenCalledWith(error)
+    })
   })
 
   test('should close while the server is connecting', async function () {
