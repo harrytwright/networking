@@ -135,6 +135,15 @@ export class BaseServer<
     }
   }
 
+  /**
+   * On close(), open connections are ended and may finish what they are sending.
+   * Connections still open after closeTimeout milliseconds are forced closed.
+   * Infinity waits for every connection to end. Keep this below
+   * Networking#shutdownTimeout (default 3000) so shutdown can force stuck
+   * connections closed before its own deadline.
+   */
+  public closeTimeout: number = 2000
+
   protected get sockets () {
     return internalServerSlots.get(this)!.sockets
   }
@@ -200,6 +209,9 @@ export class BaseServer<
    * Stops the server from accepting new connections and keeps existing connections.
    * This function is asynchronous, the server is finally closed when all connections are ended and the server
    * emits a 'close' event.
+   *
+   * The server waits at most `closeTimeout` milliseconds (default 2000) for open connections to finish
+   * and then forces the remaining connections closed.
    *
    * The optional callback will be called once the 'close' event occurs. Unlike that event, it will be called
    * with an Error as its only argument if the server was not open when it was closed.
@@ -406,51 +418,22 @@ export class BaseServer<
     return this
   }
 
-  /**
-   * The terminator of the server
-   *
-   * This will be worked on to work better, with better
-   * graceful and forceful exiting. Previously there would
-   * be a `Error: socket hang up` that I couldn't catch hence
-   * the sending the close now. Will look at some sort
-   * of maybe race to either complete the standard closure
-   * before force is involved and log out which??
-   *
-   * Maybe
-   *
-   * @see the file header for more
-   * @private
-   * */
-  protected doClose (callback: JSErrorCallback, attempt: number = 0): void {
-    const self = this
-    const sockets = Array.from(this.sockets)
+  protected doClose (callback: JSErrorCallback): void {
+    const server = this.server!
 
-    const exit = () => {
-      verbose('server:doClose', { attempt }, 'took %s %s to close gracefully', attempt, attempt > 1 || attempt == 0 ? 'attempts' : 'attempt')
-      this.server?.close(callback)
+    let closeTimer: NodeJS.Timeout | undefined
+    if (Number.isFinite(this.closeTimeout)) {
+      closeTimer = setTimeout(() => this.sockets.forEach(socket => socket.destroy()), this.closeTimeout)
+      closeTimer.unref()
     }
 
-    const next = (i: number) => {
-      const socket = sockets[i]
-      if (!socket) { return this.sockets.size ? self.doClose(callback, ++attempt) : exit() }
+    verbose('server:doClose', { sockets: this.sockets.size }, 'Attempting to close %s sockets', this.sockets.size)
+    server.close(err => {
+      clearTimeout(closeTimer)
 
-      // Finally destroy the socket
-      if (socket.readyState === 'readOnly' || attempt === 3) {
-        socket.destroy()
-        self.sockets.delete(socket)
-        next(++i)
-      } else {
-        socket.end(() => {
-          next(++i)
-        })
-      }
-    }
+      callback(err)
+    })
 
-    if (attempt > 1) {
-      return setTimeout(() => next(0), 150 * attempt) as unknown as void
-    }
-
-    verbose('server:doClose', { sockets: this.sockets.size, attempt }, 'Attempting to close %s sockets', this.sockets.size)
-    return queueMicrotask(() => next(0))
+    this.sockets.forEach(socket => socket.end())
   }
 }

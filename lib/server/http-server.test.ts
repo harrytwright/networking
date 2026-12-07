@@ -63,6 +63,159 @@ describe('HTTPServer', function () {
     expect(server.readyState).toEqual(HTTPServer.STATES.connected)
   })
 
+  describe('closing with open connections', function () {
+    const agents: http.Agent[] = []
+    let responseTimer: ReturnType<typeof setTimeout> | undefined
+
+    afterEach(function () {
+      clearTimeout(responseTimer)
+      for (const agent of agents) agent.destroy()
+      agents.length = 0
+    })
+
+    const receiveResponse = async (port: number, agent: http.Agent | false = false) => {
+      return await new Promise<{
+        statusCode: number | undefined
+        headers: http.IncomingHttpHeaders
+        body: string
+        socket: net.Socket
+      }>((resolve, reject) => {
+        const req = http.get({ port, agent }, res => {
+          const socket = res.socket
+          let body = ''
+          res.on('data', chunk => { body += chunk })
+          res.once('error', reject)
+          res.once('end', () => resolve({ statusCode: res.statusCode, headers: res.headers, body, socket }))
+        })
+        req.once('error', reject)
+      })
+    }
+
+    const keepAliveAgent = () => {
+      const agent = new http.Agent({ keepAlive: true })
+      agents.push(agent)
+      return agent
+    }
+
+    test('should let an in-flight request complete on close', async function () {
+      server = new HTTPServer()
+      let requestReceived!: () => void
+      const received = new Promise<void>(resolve => { requestReceived = resolve })
+      await server.listen((req, res) => {
+        responseTimer = setTimeout(() => res.end('done'), 250)
+        requestReceived()
+      })
+
+      const response = receiveResponse(server.port!)
+      await received
+      const [result] = await Promise.all([response, server.close()])
+
+      expect(result.statusCode).toBe(200)
+      expect(result.body).toBe('done')
+    })
+
+    test('should close promptly after an active keep-alive response', async function () {
+      server = new HTTPServer()
+      let requestReceived!: () => void
+      const received = new Promise<void>(resolve => { requestReceived = resolve })
+      await server.listen((req, res) => {
+        responseTimer = setTimeout(() => res.end('done'), 250)
+        requestReceived()
+      })
+
+      let responseEndedAt = 0
+      const response = receiveResponse(server.port!, keepAliveAgent()).then(result => {
+        responseEndedAt = performance.now()
+        return result
+      })
+      await received
+      const [result] = await Promise.all([response, server.close()])
+
+      expect(result.statusCode).toBe(200)
+      expect(result.body).toBe('done')
+      expect(result.headers.connection).toBe('close')
+      expect(performance.now() - responseEndedAt).toBeLessThan(1500)
+    })
+
+    test('should close idle keep-alive connections promptly', async function () {
+      server = new HTTPServer()
+      await server.listen((req, res) => res.end('done'))
+      const response = await receiveResponse(server.port!, keepAliveAgent())
+      expect(response.headers.connection).toBe('keep-alive')
+      expect(response.socket.destroyed).toBe(false)
+      const socketClosed = new Promise<void>(resolve => response.socket.once('close', () => resolve()))
+
+      const startedAt = performance.now()
+      await server.close()
+      await socketClosed
+
+      expect(performance.now() - startedAt).toBeLessThan(500)
+      expect(response.socket.destroyed).toBe(true)
+    })
+
+    test('should finish a response whose headers were sent before close', async function () {
+      server = new HTTPServer()
+      let requestReceived!: () => void
+      let endResponse!: () => void
+      const received = new Promise<void>(resolve => { requestReceived = resolve })
+      await server.listen((req, res) => {
+        res.writeHead(200)
+        res.write('a')
+        endResponse = () => { res.end('b') }
+        requestReceived()
+      })
+
+      let responseEndedAt = 0
+      const response = receiveResponse(server.port!, keepAliveAgent()).then(result => {
+        responseEndedAt = performance.now()
+        return result
+      })
+      await received
+      const closing = server.close()
+      responseTimer = setTimeout(endResponse, 200)
+      const [result] = await Promise.all([response, closing])
+
+      expect(result.statusCode).toBe(200)
+      expect(result.body).toBe('ab')
+      expect(result.headers.connection).toBe('keep-alive')
+      expect(performance.now() - responseEndedAt).toBeLessThan(1500)
+    })
+
+    test('should force a never-finishing response closed after closeTimeout', async function () {
+      server = Object.assign(new HTTPServer(), { closeTimeout: 300 })
+      let requestReceived!: () => void
+      const received = new Promise<void>(resolve => { requestReceived = resolve })
+      await server.listen((req, res) => {
+        res.writeHead(200)
+        res.write('unfinished')
+        requestReceived()
+      })
+
+      const interrupted = new Promise<string>(resolve => {
+        const req = http.get({ port: (server as HTTPServer).port!, agent: false }, res => {
+          res.once('aborted', () => resolve('aborted'))
+          res.once('error', () => resolve('error'))
+          res.once('end', () => resolve('ended'))
+          res.resume()
+        })
+        req.once('error', () => resolve('error'))
+      })
+      await received
+      const startedAt = performance.now()
+      const [outcome] = await Promise.all([interrupted, server.close()])
+      const elapsed = performance.now() - startedAt
+
+      expect(['aborted', 'error']).toContain(outcome)
+      expect(elapsed).toBeGreaterThanOrEqual(250)
+      expect(elapsed).toBeLessThan(1500)
+    })
+
+    test('should default closeTimeout to 2000 milliseconds', function () {
+      server = new HTTPServer()
+      expect(server).toHaveProperty('closeTimeout', 2000)
+    })
+  })
+
   describe('attached servers', function () {
     test('should emit connection once per socket on an attached server', async function () {
       const raw = http.createServer((req, res) => res.end())

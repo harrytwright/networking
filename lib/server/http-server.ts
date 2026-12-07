@@ -36,54 +36,38 @@ ListenOptions
     return http.createServer(listener)
   }
 
-  /**
-   * The terminator of the server
-   *
-   * This will be worked on to work better, with better
-   * graceful and forceful exiting. Previously there would
-   * be a `Error: socket hang up` that I couldn't catch hence
-   * the sending the close now. Will look at some sort
-   * of maybe race to either complete the standard closure
-   * before force is involved and log out which??
-   *
-   * Maybe
-   *
-   * @see the file header for more
-   * @private
-   * */
-  protected doClose (callback: JSErrorCallback, attempt: number = 1): void {
-    const self = this
-    const sockets = Array.from(this.sockets)
-
-    const exit = () => {
-      verbose('http-server:doClose', { attempt }, 'took %s %s to close gracefully', attempt, attempt > 1 || attempt == 0 ? 'attempts' : 'attempt')
-      this.server?.close(callback)
-
-      // Force any connections created prior to our handling of the socket lifecycle to be closed.
-      // According to the docs, placed here to avoid race conditions where new connections are created between a call
-      // to this and a call to server.close
-      this.server?.closeAllConnections()
-    }
-
-    const next = (i: number) => {
-      const socket: (Socket & { _httpMessage?: http.ServerResponse }) | undefined = sockets[i]
-      if (!socket) { return this.sockets.size ? self.doClose(callback, ++attempt) : exit() }
-
-      const serverResponse = socket._httpMessage
-
-      if ((serverResponse != null) && attempt !== 3) {
-        if (!serverResponse.headersSent) {
-          serverResponse.setHeader('connection', 'close')
-        }
-      } else {
-        socket.destroy()
-        self.sockets.delete(socket)
+  protected doClose (callback: JSErrorCallback): void {
+    const server = this.server!
+    const closeConnectionAfterResponse = (res: http.ServerResponse) => {
+      if (!res.headersSent) {
+        res.setHeader('connection', 'close')
       }
-
-      next(++i)
+      res.once('close', () => server.closeIdleConnections())
     }
 
-    verbose('http-server:doClose', { sockets: this.sockets.size, attempt }, 'Attempting to close %s sockets', this.sockets.size)
-    return queueMicrotask(() => next(0))
+    for (const socket of this.sockets) {
+      const res = (socket as Socket & { _httpMessage?: http.ServerResponse })._httpMessage
+      if (res != null) closeConnectionAfterResponse(res)
+    }
+
+    const onRequest: http.RequestListener = (_, res) => closeConnectionAfterResponse(res)
+    server.prependListener('request', onRequest)
+
+    let closeTimer: NodeJS.Timeout | undefined
+    if (Number.isFinite(this.closeTimeout)) {
+      closeTimer = setTimeout(() => {
+        this.sockets.forEach(socket => socket.destroy())
+        server.closeAllConnections()
+      }, this.closeTimeout)
+      closeTimer.unref()
+    }
+
+    verbose('http-server:doClose', { sockets: this.sockets.size }, 'Attempting to close %s sockets', this.sockets.size)
+    server.close(err => {
+      clearTimeout(closeTimer)
+
+      server.removeListener('request', onRequest)
+      callback(err)
+    })
   }
 }
