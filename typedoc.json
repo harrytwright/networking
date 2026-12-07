@@ -54,8 +54,13 @@
   },
   "plugin": [
     "typedoc-plugin-missing-exports",
+    "@boneskull/typedoc-plugin-mermaid",
     "./typedoc/hide-accessor-exports.mjs"
   ],
+  "ignoredHighlightLanguages": [
+    "mermaid"
+  ],
+  "mermaidSource": "local",
   "placeInternalsInOwningModule": true,
   "alwaysCreateEntryPointModule": false,
   "exclude": [
