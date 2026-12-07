@@ -7,6 +7,9 @@ export type NetListener = ((socket: net.Socket) => void)
 
 /**
  * This is technically an abstract class, allowing for HTTP/HTTPS/HTTP2/TCP servers to be created
+ *
+ * @warning Due to lack of an easy way to close open sockets via `net` vs `http` - any sockets created prior to our
+ * handling of the socket lifecycle are not guaranteed to be closed.
  * */
 export class TCPServer extends BaseServer<net.Server, NetListener, net.ListenOptions> {
   // This will be a pipe if a pipe is set
