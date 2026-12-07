@@ -12,8 +12,10 @@ import { verbose, warn } from '../utils/logger'
 import {IServer} from "./interface/server.interface";
 import { STATES } from "./enums/states";
 
+/** Configure error events when a server starts listening. */
 export interface ServerOpts {
 
+  /** Emit an error event when starting a listener fails. */
   shouldEmitConnectionError?: boolean
 
 }
@@ -40,15 +42,12 @@ export class BaseServer<
   L extends Function = () => {},
   O extends object = {}
 > extends EventEmitter implements IServer<S, L, O> {
-  /**
-   * Static
-   * */
+  // Static
 
+  /** Server lifecycle state values. */
   static STATES = STATES
 
-  /**
-   * Properties
-   * */
+  // Properties
 
   /**
    * The server ID
@@ -62,17 +61,17 @@ export class BaseServer<
 
   private connectionCounter = 0
 
-  /**
-   * Setters/Getters
-   * */
+  // Setters/Getters
 
   // This will be a port if a port is set
+  /** Return the numeric listening port, or null for a pipe address. */
   public get port (): number | null {
     if (typeof this.server?.address() !== 'object') { return null }
     return (this.server.address() as net.AddressInfo).port
   }
 
   // This is the raw server object, mainly used for supertest
+  /** Return the underlying Node.js server, or null when no server is attached. */
   public get raw (): S | null {
     return this.server
   }
@@ -80,10 +79,11 @@ export class BaseServer<
   /**
    * Connection ready state
    *
-   * - 0 = disconnected
-   * - 1 = connected
-   * - 2 = connecting
-   * - 3 = disconnecting
+   * - disconnected
+   * - connected
+   * - connecting
+   * - disconnecting
+   * - closed
    *
    * Each state change emits its associated event name.
    *
@@ -92,9 +92,8 @@ export class BaseServer<
    *     conn.on('connected', callback);
    *     conn.on('disconnected', callback);
    *
-   * @type {STATE}
+   * @type {STATES}
    *
-   * @api public
    */
   public get readyState (): STATES {
     return internalServerSlots.get(this)!.readyState
@@ -103,10 +102,11 @@ export class BaseServer<
   /**
    * Set the connection ready state
    *
-   * - 0 = disconnected
-   * - 1 = connected
-   * - 2 = connecting
-   * - 3 = disconnecting
+   * - disconnected
+   * - connected
+   * - connecting
+   * - disconnecting
+   * - closed
    *
    * Each state change emits its associated event name.
    *
@@ -115,9 +115,8 @@ export class BaseServer<
    *     conn.on('connected', callback);
    *     conn.on('disconnected', callback);
    *
-   * @param {STATE} arg
+   * @param {STATES} arg
    *
-   * @api public
    */
   protected set readyState (arg: STATES) {
     if (!(arg in STATES)) {
@@ -144,10 +143,12 @@ export class BaseServer<
    */
   public closeTimeout: number = 2000
 
+  /** Track sockets accepted after the underlying server is attached. */
   protected get sockets () {
     return internalServerSlots.get(this)!.sockets
   }
 
+  /** Create a disconnected wrapper with optional connection error events. */
   constructor (opts?: ServerOpts) {
     super()
 
@@ -164,10 +165,9 @@ export class BaseServer<
     })
   }
 
-  /**
-   * Public API
-   * */
+  // Public API
 
+  /** Return the underlying address. Throw when no server is attached. */
   address(): net.AddressInfo | string | null {
     if (!this.server)
       throw new Error('Unable to get address for server without a server')
@@ -175,11 +175,11 @@ export class BaseServer<
     return this.server.address()
   }
 
-  getConnections (): Promise<number>
-  getConnections (callback: JSCallback<number>): void
   /**
    * Asynchronously get the number of concurrent connections on the server. Works when sockets were sent to forks.
    * */
+  getConnections (): Promise<number>
+  getConnections (callback: JSCallback<number>): void
   getConnections (callback?: JSCallback<number>): void | Promise<number> {
     return promiseOrCallback((cb) => {
       if (this.server == null) return cb(new Error('Server is not running'))
@@ -187,6 +187,7 @@ export class BaseServer<
     }, callback, this)
   }
 
+  /** Start listening with a listener and options. Use a callback or the returned promise. */
   listen (listener: L): Promise<BaseServer<S, L, O>>
   listen (listener: L, opts: O): Promise<BaseServer<S, L, O>>
   listen (listener: L, callback: JSCallback<BaseServer<S, L, O>>): void
@@ -203,8 +204,6 @@ export class BaseServer<
     return this.serve(listener, this.parseOptions(optsOrCallback), callback ?? null)
   }
 
-  close (): Promise<void>
-  close (callback: JSErrorCallback): void
   /**
    * Stops the server from accepting new connections and keeps existing connections.
    * This function is asynchronous, the server is finally closed when all connections are ended and the server
@@ -216,6 +215,8 @@ export class BaseServer<
    * The optional callback will be called once the 'close' event occurs. Unlike that event, it will be called
    * with an Error as its only argument if the server was not open when it was closed.
    * */
+  close (): Promise<void>
+  close (callback: JSErrorCallback): void
   close (callback?: JSErrorCallback): void | Promise<void> {
     const self = this
     return promiseOrCallback((cb) => {
@@ -238,7 +239,7 @@ export class BaseServer<
     return opts
   }
 
-  /***/
+  /** Create the underlying server and resolve when it starts listening. */
   protected serve (listener: L, opts: O, callback: JSCallback<BaseServer<S, L, O>> | null): Promise<BaseServer<S, L, O>> | void {
     if (this.readyState === BaseServer.STATES.connected || this.readyState === BaseServer.STATES.connecting) {
       // TODO: May look into doing the opposite here for the future and having multiple listeners that get spread out
@@ -274,6 +275,7 @@ export class BaseServer<
   }
 
   // This should be overwritten to change for each submodule to work w/
+  /** Create the underlying Node.js server. Subclasses implement this method. */
   protected factory (...args: unknown[]): S {
     throw Object.assign(new Error('Not implemented'), { name: this.constructor.name })
   }
@@ -418,6 +420,7 @@ export class BaseServer<
     return this
   }
 
+  /** End tracked sockets and destroy any left open after the close timeout. */
   protected doClose (callback: JSErrorCallback): void {
     const server = this.server!
 

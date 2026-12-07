@@ -9,14 +9,20 @@ import { error, notice, verbose, warn } from './utils/logger'
 import { Closure, ClosureFunction } from './utils/closure'
 import { promiseOrCallback } from './utils/promise-or-callback'
 
+/** @internal */
 export type Server = BaseServer
 
+/** @internal */
 export type ServerCallback = JSCallback<TCPServer> | JSCallback<HTTPServer>
 
+/** @internal */
 export type ServerType = 'http' | 'net'
 
+/** Configure shutdown signals and the shutdown deadline. */
 export interface NetworkingOpts {
+  /** Process signals that trigger shutdown. */
   signals: string[]
+  /** Shutdown deadline in milliseconds before pending work triggers a forced exit. */
   shutdownTimeout: number
 }
 
@@ -30,7 +36,9 @@ const SHUTDOWN_GRACE_PERIOD_MS = 1000
 // We can keep this global as well, once we shut down we have gone
 let isShuttingDown = false
 
+/** Manage HTTP and TCP servers and run closures during process shutdown. */
 export class Networking {
+  /** Shutdown deadline in milliseconds, extended for pending closures with longer timeouts. */
   public shutdownTimeout: number
 
   private readonly servers: Server[]
@@ -39,6 +47,7 @@ export class Networking {
 
   private readonly signalWatcher: SignalWatcher
 
+  /** Return the first server, created as an HTTP server by the constructor. */
   get server (): HTTPServer {
     // The initial server will always be an HTTP server
     return this.servers[0]! as HTTPServer
@@ -67,6 +76,7 @@ export class Networking {
     return this.signalWatcher.isListening
   }
 
+  /** Create an HTTP server wrapper and configure signal handling without starting a listener. */
   constructor (opts: Partial<NetworkingOpts> = DEFAULT_NETWORKING_OPTS) {
     const options = withDefaults(DEFAULT_NETWORKING_OPTS, opts)
 
@@ -99,6 +109,7 @@ export class Networking {
     return this
   }
 
+  /** Create a server wrapper, or start listening when you pass a listener. */
   public createServer (): HTTPServer
   public createServer (type: 'net'): TCPServer
   public createServer (type: 'http'): HTTPServer
@@ -145,6 +156,7 @@ export class Networking {
     return server.listen(l, o, c)
   }
 
+  /** Start the first HTTP server and watch shutdown signals. Use a callback or the returned promise. */
   public listen (listener: http.RequestListener): Promise<HTTPServer>
   public listen (listener: http.RequestListener, opts: net.ListenOptions): Promise<HTTPServer>
   public listen (listener: http.RequestListener, callback: JSCallback<HTTPServer>): void
@@ -291,7 +303,8 @@ type ArgumentsReturn = [
 /**
  * Parse the createServer args
  *
- * @note exported for testing
+ * Note: exported for testing
+ * @internal
  * */
 export function parseArgs (
   listener?: http.RequestListener | NetListener | ServerType,

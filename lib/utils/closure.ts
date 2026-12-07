@@ -31,6 +31,7 @@ enum STATE {
   RUNNING = 'running'
 }
 
+/** Run shutdown work synchronously, return a promise or accept a completion callback. */
 export type ClosureFunction =
   ((this: Closure) => void | Promise<void>) |
   ((this: Closure, done: (err?: Error) => void) => void)
@@ -40,10 +41,10 @@ export type ClosureFunction =
  *
  * @param {Function} fn
  *
- * @package
  * @class
  * */
 export class Closure {
+  /** Execution states: WAITING, RUNNING, PASSED and FAILED. */
   static STATE = STATE
 
   #timeout: number
@@ -60,10 +61,13 @@ export class Closure {
 
   private readonly sync: boolean
 
+  /** Record whether the closure has exceeded its timeout. */
   public timedOut: boolean
 
+  /** Current execution state. */
   public state: STATE
 
+  /** Store a shutdown function with a default timeout of 1000 milliseconds. */
   constructor (fn: ClosureFunction) {
     this.fn = fn
     this.async = !!(fn && fn.length)
@@ -77,7 +81,6 @@ export class Closure {
   /**
    * Check if this is waiting to be run
    *
-   * @private
    */
   isWaiting () {
     return this.state === STATE.WAITING
@@ -86,7 +89,6 @@ export class Closure {
   /**
    * Check if the closure has been run
    *
-   * @private
    * */
   hasRan () {
     return !this.isWaiting() && [STATE.FAILED, STATE.PASSED].includes(this.state)
@@ -95,7 +97,6 @@ export class Closure {
   /**
    * Return `true` if this Runnable has failed.
    * @return {boolean}
-   * @private
    */
   isFailed () {
     return !this.isWaiting() && this.state === STATE.FAILED
@@ -104,12 +105,13 @@ export class Closure {
   /**
    * Return `true` if this Runnable has passed.
    * @return {boolean}
-   * @private
    */
   isPassed () {
     return !this.isWaiting() && this.state === STATE.PASSED
   }
 
+  /** Read the timeout in milliseconds. */
+  timeout (): number
   /**
    * Set or get timeout
    *
@@ -117,7 +119,6 @@ export class Closure {
    *
    * @returns {Closure|number}
    * */
-  timeout (): number
   timeout (ms: number): Closure
   timeout (ms?: number): number | Closure {
     if (!arguments.length) {
