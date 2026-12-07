@@ -55,7 +55,10 @@ ListenOptions
 
     let closeTimer: NodeJS.Timeout | undefined
     if (Number.isFinite(this.closeTimeout)) {
-      closeTimer = setTimeout(() => server.closeAllConnections(), this.closeTimeout)
+      closeTimer = setTimeout(() => {
+        this.sockets.forEach(socket => socket.destroy())
+        server.closeAllConnections()
+      }, this.closeTimeout)
       closeTimer.unref()
     }
 
