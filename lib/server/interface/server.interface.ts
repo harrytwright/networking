@@ -49,4 +49,9 @@ export interface IServer<
    * with an Error as its only argument if the server was not open when it was closed.
    * */
   close (callback?: JSErrorCallback): void | Promise<void>
+
+  /**
+   * Milliseconds close() waits for open connections before forcing them closed.
+   * */
+  closeTimeout: number
 }
