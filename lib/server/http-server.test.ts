@@ -135,6 +135,40 @@ describe('HTTPServer', function () {
       expect(server.readyState).toEqual(HTTPServer.STATES.closed)
     })
 
+    test('should only log errors from an already listening server attached with emitErrors off', async function () {
+      const raw = http.createServer()
+      attachedServer = raw
+      await new Promise<void>((resolve, reject) => {
+        raw.once('error', reject)
+        raw.listen(0, resolve)
+      })
+
+      server = new HTTPServer()
+      server.setHTTP(raw, false)
+
+      expect(() => raw.emit('error', new Error('boom'))).not.toThrow()
+    })
+
+    test('should forward errors once from an already listening server attached with emitErrors on', async function () {
+      const raw = http.createServer()
+      attachedServer = raw
+      await new Promise<void>((resolve, reject) => {
+        raw.once('error', reject)
+        raw.listen(0, resolve)
+      })
+
+      server = new HTTPServer()
+      server.setHTTP(raw)
+      const onWrapperError = jest.fn()
+      server.on('error', onWrapperError)
+      const error = new Error('boom')
+
+      raw.emit('error', error)
+
+      expect(onWrapperError).toHaveBeenCalledTimes(1)
+      expect(onWrapperError).toHaveBeenCalledWith(error)
+    })
+
     test('should forward errors after listening on a server it created', async function () {
       server = new HTTPServer()
       await server.listen(() => {})
