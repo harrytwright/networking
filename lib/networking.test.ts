@@ -171,6 +171,19 @@ describe('Networking', function () {
     })
   })
 
+  describe('.watchSignals()', function () {
+    test('should start watching signals', function () {
+      const networking = new Networking()
+
+      try {
+        expect(networking.watchSignals()).toBe(networking)
+        expect(networking.isWatchingSignals).toBe(true)
+      } finally {
+        networking['signalWatcher'].stop()
+      }
+    })
+  })
+
   describe('.listen()', function () {
     test('should throw if net listener is passed as arguments', function() {
       const signals = ['SIGINT', 'SIGQUIT', 'SIGUSR2', 'SIGTERM']
