@@ -3,6 +3,7 @@ import http from 'http'
 
 import { SignalWatcher } from './signal-watcher'
 import { BaseServer, HTTPServer, TCPServer, NetListener } from './server'
+import { markAsDefaultServer } from './server/base-server'
 import { JSCallback, JSErrorCallback } from './types/callback'
 import { Optional, UndefOptional } from './types/optional'
 import { error, notice, verbose, warn } from './utils/logger'
@@ -92,7 +93,7 @@ export class Networking {
 
     this.shutdownTimeout = options.shutdownTimeout
 
-    this.createServer()
+    markAsDefaultServer(this.createServer())
   }
 
   /** Register a shutdown closure with an optional timeout in milliseconds; zero disables its timer. */
