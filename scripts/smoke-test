@@ -1,0 +1,262 @@
+#!/usr/bin/env bash
+#
+# Runs one example from examples/ against a packed build of this package.
+#
+#   bash ./scripts/smoke-test <framework>
+#
+# Steps:
+#   1. Build and pack the package with npm.
+#   2. Install the committed examples workspace with --frozen-lockfile.
+#   3. Copy the workspace to a temporary directory, override
+#      @harrytwright/networking with the packed tarball there and install.
+#      The committed package.json and lockfile are never edited.
+#   4. Type-check the example if it has a "typecheck" script.
+#   5. Start it with "pnpm start" and PORT set, then wait for
+#      "Listening on port <PORT>".
+#   6. Probe it: either examples/<framework>/smoke-test.sh (given PORT and the
+#      example's node PID, it probes and sends SIGTERM itself) or the default
+#      probe (GET / returns {"status":"ok"} as JSON, then SIGTERM).
+#   7. Require "Closure ran" in the output and exit code 0.
+#
+# Environment:
+#   SMOKE_READY_TIMEOUT  seconds to wait for the listening line (default 60)
+#   SMOKE_PROBE_TIMEOUT  seconds an override smoke-test.sh may run (default 60)
+#   SMOKE_EXIT_TIMEOUT   seconds to wait for exit after the probe (default 15)
+
+set -euo pipefail
+
+readonly ready_timeout="${SMOKE_READY_TIMEOUT:-60}"
+readonly probe_timeout="${SMOKE_PROBE_TIMEOUT:-60}"
+readonly exit_timeout="${SMOKE_EXIT_TIMEOUT:-15}"
+readonly package_name='@harrytwright/networking'
+
+repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+readonly repo_root
+readonly examples_dir="$repo_root/examples"
+
+framework="${1:-}"
+if [[ -z "$framework" || "$framework" == */* || "$framework" == .* ]]; then
+  echo "usage: bash ./scripts/smoke-test <framework>" >&2
+  echo "where <framework> is a directory in examples/" >&2
+  exit 2
+fi
+if [[ ! -f "$examples_dir/$framework/package.json" ]]; then
+  echo "smoke-test: examples/$framework/package.json does not exist" >&2
+  exit 2
+fi
+
+for required_command in node npm pnpm pgrep ps tar; do
+  if ! command -v "$required_command" > /dev/null; then
+    echo "smoke-test: '$required_command' is required but not on PATH" >&2
+    exit 2
+  fi
+done
+
+work_dir="$(mktemp -d "${TMPDIR:-/tmp}/networking-smoke-test.XXXXXX")"
+readonly work_dir
+readonly example_log="$work_dir/example.log"
+readonly probe_log="$work_dir/probe.log"
+readonly workspace_copy="$work_dir/examples"
+readonly example_copy="$workspace_copy/$framework"
+
+example_wrapper_pid=''
+probe_pid=''
+
+cleanup () {
+  local status=$?
+  trap - EXIT INT TERM
+  if [[ -n "$probe_pid" ]] && kill -0 "$probe_pid" 2> /dev/null; then
+    kill -KILL "$probe_pid" 2> /dev/null || true
+    wait "$probe_pid" 2> /dev/null || true
+  fi
+  if [[ -n "$example_wrapper_pid" ]]; then
+    # The example runs in its own process group, so this also reaches the
+    # shell and node processes that "pnpm start" spawned, even after pnpm
+    # itself has gone.
+    kill -KILL -- "-$example_wrapper_pid" 2> /dev/null || kill -KILL "$example_wrapper_pid" 2> /dev/null || true
+    wait "$example_wrapper_pid" 2> /dev/null || true
+  fi
+  rm -rf "$work_dir"
+  exit "$status"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+step () {
+  echo "==> [$framework] $*"
+}
+
+print_captured_output () {
+  if [[ -s "$example_log" ]]; then
+    echo "----- example output -----" >&2
+    cat "$example_log" >&2
+    echo "----- end of example output -----" >&2
+  fi
+}
+
+fail () {
+  echo "smoke-test: FAIL [$framework]: $*" >&2
+  print_captured_output
+  exit 1
+}
+
+# Lists every descendant of a process, breadth first, so deeper processes come
+# later in the list.
+list_descendants () {
+  local queue=("$1") parent child
+  while ((${#queue[@]})); do
+    parent="${queue[0]}"
+    queue=("${queue[@]:1}")
+    for child in $(pgrep -P "$parent" || true); do
+      echo "$child"
+      queue+=("$child")
+    done
+  done
+}
+
+is_node_process () {
+  local command_name
+  command_name="$(ps -o comm= -p "$1" 2> /dev/null || true)"
+  [[ "$(basename "${command_name// /}")" == node ]]
+}
+
+# "pnpm start" is itself a node process (unless pnpm is a standalone binary)
+# that spawns a shell, which spawns the example. A signal sent to pnpm is not
+# guaranteed to reach the example, so find the deepest node process instead.
+find_example_pid () {
+  local candidate example_pid=''
+  for candidate in $(list_descendants "$example_wrapper_pid"); do
+    if is_node_process "$candidate"; then
+      example_pid="$candidate"
+    fi
+  done
+  if [[ -z "$example_pid" ]] && is_node_process "$example_wrapper_pid"; then
+    example_pid="$example_wrapper_pid"
+  fi
+  echo "$example_pid"
+}
+
+wait_for_exit () {
+  local pid="$1" timeout="$2" deadline=$((SECONDS + $2))
+  while kill -0 "$pid" 2> /dev/null; do
+    if ((SECONDS >= deadline)); then
+      return 1
+    fi
+    sleep 0.2
+  done
+}
+
+step "Building and packing $package_name"
+(cd "$repo_root" && npm run build) || fail "npm run build failed"
+tarball_name="$(cd "$repo_root" && npm pack --json --ignore-scripts --pack-destination "$work_dir" \
+  | node -e 'let json = ""; process.stdin.on("data", chunk => { json += chunk }).on("end", () => console.log(JSON.parse(json)[0].filename))')" \
+  || fail "npm pack failed"
+readonly tarball="$work_dir/$tarball_name"
+[[ -f "$tarball" ]] || fail "npm pack did not create $tarball"
+echo "Packed $tarball_name"
+
+step "Installing the committed examples workspace (frozen lockfile)"
+(cd "$examples_dir" && pnpm install --frozen-lockfile) \
+  || fail "pnpm install --frozen-lockfile failed in examples/; is pnpm-lock.yaml up to date?"
+
+step "Installing the packed tarball into a copy of the workspace"
+mkdir -p "$workspace_copy"
+tar -C "$examples_dir" --exclude=node_modules -cf - . | tar -C "$workspace_copy" -xf -
+node - "$workspace_copy/package.json" "$package_name" "file:$tarball" <<'NODE' || fail "could not add the tarball override"
+const fs = require('fs')
+const [manifestPath, packageName, tarballSpecifier] = process.argv.slice(2)
+const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'))
+manifest.pnpm = manifest.pnpm || {}
+manifest.pnpm.overrides = { ...manifest.pnpm.overrides, [packageName]: tarballSpecifier }
+fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n')
+NODE
+(cd "$workspace_copy" && pnpm install --no-frozen-lockfile --prefer-offline) \
+  || fail "pnpm install with the tarball override failed"
+
+installed_package_dir="$example_copy/node_modules/$package_name"
+[[ -d "$installed_package_dir" ]] || fail "$package_name is not a dependency of examples/$framework"
+diff -rq "$repo_root/build" "$installed_package_dir/build" > /dev/null \
+  || fail "examples/$framework did not resolve $package_name to the packed build"
+echo "examples/$framework resolves $package_name to $(cd "$installed_package_dir" && pwd -P)"
+
+if node -e 'process.exit(require(process.argv[1]).scripts?.typecheck ? 0 : 1)' "$example_copy/package.json"; then
+  step "Type-checking against the packed build"
+  (cd "$example_copy" && pnpm run typecheck) || fail "pnpm run typecheck failed"
+fi
+
+port="$(node -e 'const server = require("net").createServer(); server.listen(0, "127.0.0.1", () => { console.log(server.address().port); server.close() })')"
+readonly port
+step "Starting with pnpm start on port $port"
+# Job control gives the example its own process group, so cleanup can kill
+# every process it spawned.
+set -m
+(cd "$example_copy" && PORT="$port" exec pnpm start) > "$example_log" 2>&1 < /dev/null &
+example_wrapper_pid=$!
+set +m
+
+ready_deadline=$((SECONDS + ready_timeout))
+until grep -qw "Listening on port $port" "$example_log"; do
+  if ! kill -0 "$example_wrapper_pid" 2> /dev/null; then
+    fail "the example exited before printing 'Listening on port $port'"
+  fi
+  if ((SECONDS >= ready_deadline)); then
+    fail "timed out after ${ready_timeout}s waiting for 'Listening on port $port'"
+  fi
+  sleep 0.2
+done
+
+example_pid="$(find_example_pid)"
+if [[ -z "$example_pid" ]] && ! kill -0 "$example_wrapper_pid" 2> /dev/null; then
+  fail "the example exited straight after printing 'Listening on port $port'"
+fi
+[[ -n "$example_pid" ]] || fail "could not find the example's node process under pnpm (PID $example_wrapper_pid)"
+echo "Example node process: PID $example_pid ($(ps -o args= -p "$example_pid"))"
+
+if [[ -f "$example_copy/smoke-test.sh" ]]; then
+  step "Running examples/$framework/smoke-test.sh"
+  (cd "$example_copy" && PORT="$port" PID="$example_pid" exec bash ./smoke-test.sh) > "$probe_log" 2>&1 < /dev/null &
+  probe_pid=$!
+  if ! wait_for_exit "$probe_pid" "$probe_timeout"; then
+    cat "$probe_log" >&2
+    fail "examples/$framework/smoke-test.sh did not finish within ${probe_timeout}s"
+  fi
+  probe_status=0
+  wait "$probe_pid" || probe_status=$?
+  probe_pid=''
+  cat "$probe_log"
+  ((probe_status == 0)) || fail "examples/$framework/smoke-test.sh exited with code $probe_status"
+else
+  step "Probing GET / on port $port"
+  node - "$port" <<'NODE' || fail "the default probe failed"
+const assert = require('assert')
+const port = process.argv[2]
+
+async function probe () {
+  const response = await fetch(`http://127.0.0.1:${port}/`, { signal: AbortSignal.timeout(10000) })
+  const body = await response.text()
+  assert.strictEqual(response.status, 200, `GET / returned ${response.status}: ${body}`)
+  assert.match(response.headers.get('content-type') ?? '', /application\/json/, 'GET / did not return JSON')
+  assert.deepStrictEqual(JSON.parse(body), { status: 'ok' })
+  console.log(`GET / returned ${body}`)
+}
+
+probe().catch(error => {
+  console.error(error.message)
+  process.exitCode = 1
+})
+NODE
+  step "Sending SIGTERM to PID $example_pid"
+  kill -TERM "$example_pid" || fail "could not send SIGTERM to PID $example_pid"
+fi
+
+wait_for_exit "$example_wrapper_pid" "$exit_timeout" \
+  || fail "the example did not exit within ${exit_timeout}s after the probe"
+exit_status=0
+wait "$example_wrapper_pid" || exit_status=$?
+example_wrapper_pid=''
+
+((exit_status == 0)) || fail "pnpm start exited with code $exit_status"
+grep -q 'Closure ran' "$example_log" || fail "the example did not print 'Closure ran'"
+
+step "PASS"
