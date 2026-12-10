@@ -1,6 +1,6 @@
 import { once } from 'node:events'
 import Fastify from 'fastify'
-import networking from '@harrytwright/networking'
+import networking, { States } from '@harrytwright/networking'
 
 const port = Number(process.env.PORT ?? 3000)
 
@@ -20,14 +20,14 @@ server.on('error', (error: Error) => { console.error(error) })
 // Shutdown closes the attached server; Fastify's onClose hooks only run through fastify.close().
 // The wrapper may take up to closeTimeout to drain requests, so this closure must outlast it.
 const drainAllowanceMs = 500
+const hasReachedConnected = (state: States) => state === States.connected || state === States.disconnecting
 networking.closure(async () => {
-  if (server.raw != null) await once(server, 'close')
+  if (hasReachedConnected(server.readyState)) await once(server, 'close')
   await fastify.close()
 }, server.closeTimeout + drainAllowanceMs)
 
-await fastify.listen({ port, host: '127.0.0.1' })
+networking.watchSignals()
 
-// Attaching does not arm signal watching (issue #41), so wire SIGTERM to shutdown once listening
-process.once('SIGTERM', () => { networking.shutdown('SIGTERM') })
+await fastify.listen({ port, host: '127.0.0.1' })
 console.log(`Listening on port ${port}`)
 // #endregion

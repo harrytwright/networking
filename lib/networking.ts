@@ -36,6 +36,8 @@ const SHUTDOWN_GRACE_PERIOD_MS = 1000
 // We can keep this global as well, once we shut down we have gone
 let isShuttingDown = false
 
+let hasWarnedAboutUnwatchedSignals = false
+
 /** Manage HTTP and TCP servers and run closures during process shutdown. */
 export class Networking {
   /** Shutdown deadline in milliseconds, extended for pending closures with longer timeouts. */
@@ -109,6 +111,12 @@ export class Networking {
     return this
   }
 
+  /** Watch shutdown signals so they trigger shutdown. */
+  watchSignals (): Networking {
+    this.signalWatcher.listen()
+    return this
+  }
+
   /** Create a server wrapper, or start listening when you pass a listener. */
   public createServer (): HTTPServer
   public createServer (type: 'net'): TCPServer
@@ -145,6 +153,7 @@ export class Networking {
 
     const constructor = t === 'net' ? TCPServer : HTTPServer
     const server = new constructor()
+    server.on('listening', () => { setImmediate(() => { this.warnIfSignalsAreNotWatched() }) })
     this.servers.push(server)
 
     if (returnsWithoutListening) {
@@ -177,10 +186,21 @@ export class Networking {
       throw e
     }
 
-    this.signalWatcher.listen()
+    this.watchSignals()
 
     // @ts-expect-error
     return (server).listen(l as http.RequestListener, o, c)
+  }
+
+  private warnIfSignalsAreNotWatched () {
+    const isDevelopment = process.env.NODE_ENV !== 'production' && process.env.NODE_ENV !== 'test'
+    if (hasWarnedAboutUnwatchedSignals || !isDevelopment || this.isWatchingSignals) return
+
+    hasWarnedAboutUnwatchedSignals = true
+    process.emitWarning(
+      'A server is listening but shutdown signals are not being watched, so they will not trigger shutdown. Call networking.watchSignals() to watch them.',
+      { code: 'NETWORKING_SIGNALS_NOT_WATCHED' }
+    )
   }
 
   private onSignal (signal: string) {
