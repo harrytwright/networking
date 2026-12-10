@@ -53,7 +53,7 @@
     "fastify": "^5.12.8",
     "jest": "^30.5.2",
     "jest-util": "^30.5.1",
-    "mermaid": "^11.12.2",
+    "mermaid": "^12.4.1",
     "require-inject": "^1.4.4",
     "standard": "^17.0.0",
     "supertest": "^7.3.2",
