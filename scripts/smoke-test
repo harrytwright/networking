@@ -65,8 +65,11 @@ probe_pid=''
 cleanup () {
   local status=$?
   trap - EXIT INT TERM
-  if [[ -n "$probe_pid" ]] && kill -0 "$probe_pid" 2> /dev/null; then
-    kill -KILL "$probe_pid" 2> /dev/null || true
+  if [[ -n "$probe_pid" ]]; then
+    # The probe runs in its own process group, so this also reaches any
+    # process the override script spawned, such as node, even after the
+    # script itself has gone.
+    kill -KILL -- "-$probe_pid" 2> /dev/null || kill -KILL "$probe_pid" 2> /dev/null || true
     wait "$probe_pid" 2> /dev/null || true
   fi
   if [[ -n "$example_wrapper_pid" ]]; then
@@ -215,8 +218,10 @@ echo "Example node process: PID $example_pid ($(ps -o args= -p "$example_pid"))"
 
 if [[ -f "$example_copy/smoke-test.sh" ]]; then
   step "Running examples/$framework/smoke-test.sh"
+  set -m
   (cd "$example_copy" && PORT="$port" PID="$example_pid" exec bash ./smoke-test.sh) > "$probe_log" 2>&1 < /dev/null &
   probe_pid=$!
+  set +m
   if ! wait_for_exit "$probe_pid" "$probe_timeout"; then
     cat "$probe_log" >&2
     fail "examples/$framework/smoke-test.sh did not finish within ${probe_timeout}s"

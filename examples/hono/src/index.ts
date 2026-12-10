@@ -10,6 +10,6 @@ app.get('/', (context) => context.json({ status: 'ok' }))
 // #region hono
 networking.closure(() => { console.log('Closure ran') })
 
-await networking.listen(getRequestListener(app.fetch), { port })
+await networking.listen(getRequestListener(app.fetch), { port, host: '127.0.0.1' })
 console.log(`Listening on port ${port}`)
 // #endregion

@@ -11,6 +11,6 @@ app.use((context) => {
 // #region koa
 networking.closure(() => { console.log('Closure ran') })
 
-await networking.listen(app.callback(), { port })
+await networking.listen(app.callback(), { port, host: '127.0.0.1' })
 console.log(`Listening on port ${port}`)
 // #endregion

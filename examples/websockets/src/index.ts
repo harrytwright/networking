@@ -22,7 +22,7 @@ networking.closure(() => {
   console.log('Closure ran')
 })
 
-const server = await networking.listen(handleRequest, { port })
+const server = await networking.listen(handleRequest, { port, host: '127.0.0.1' })
 webSocketServer = new WebSocketServer({ server: server.raw! })
 webSocketServer.on('connection', (socket) => {
   socket.on('message', (message) => socket.send(message))
