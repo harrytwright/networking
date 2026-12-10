@@ -14,7 +14,7 @@ fastify.addHook('onClose', async () => {
 networking.closure(() => { console.log('Closure ran') })
 
 // Fastify owns its server, so attach it rather than passing a listener
-const server = networking.server.setHTTP(fastify)
+const server = networking.createServer().setHTTP(fastify)
 server.on('error', (error: Error) => { console.error(error) })
 
 // Shutdown closes the attached server; Fastify's onClose hooks only run through fastify.close().

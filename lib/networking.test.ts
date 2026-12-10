@@ -127,6 +127,11 @@ describe('Networking', function () {
     expect(networking.shutdownTimeout).toEqual(3000)
   });
 
+  test('should throw when attaching a server to the default server', function () {
+    const networking = new Networking()
+    expect(() => networking.server.setHTTP(http.createServer())).toThrow('Cannot attach a server to the default `networking.server`')
+  });
+
   test('should accept partial networking options', function () {
     const networking = new Networking({ shutdownTimeout: 5000 })
     expect(networking.shutdownTimeout).toEqual(5000)

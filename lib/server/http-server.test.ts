@@ -252,6 +252,16 @@ describe('HTTPServer', function () {
       expect(onConnection).toHaveBeenCalledTimes(1)
     })
 
+    test('should throw on listen after attaching and keep the attached server', function () {
+      const raw = http.createServer()
+      attachedServer = raw
+      const wrapper = server = new HTTPServer()
+      wrapper.setHTTP(raw)
+
+      expect(() => wrapper.listen(() => {})).toThrow('Cannot call `listen()` on a server attached with `setHTTP()` or `setServer()`')
+      expect(wrapper.raw).toBe(raw)
+    })
+
     test("should keep the consumer's error listeners after listening", async function () {
       const raw = http.createServer()
       attachedServer = raw

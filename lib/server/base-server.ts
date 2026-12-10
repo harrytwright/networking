@@ -26,11 +26,18 @@ interface BaseServerSlots {
   closeCalled: boolean
   sockets: Set<net.Socket>
   opts: ServerOpts
+  isDefaultServer: boolean
+  hasAttachedServer: boolean
 }
 
 // These are for properties that we don't need to be out there at all, should
 // never be adjusted by an external force
 const internalServerSlots: WeakMap<EventEmitter, BaseServerSlots> = new WeakMap()
+
+/** @internal Mark the server created by the `Networking` constructor so nothing can be attached to it. */
+export function markAsDefaultServer (server: BaseServer<any, any, any>): void {
+  internalServerSlots.get(server)!.isDefaultServer = true
+}
 
 let id = 0
 
@@ -161,7 +168,9 @@ export class BaseServer<
       hasOpened: false,
       closeCalled: false,
       sockets: new Set(),
-      opts: opts ?? { }
+      opts: opts ?? { },
+      isDefaultServer: false,
+      hasAttachedServer: false
     })
   }
 
@@ -194,6 +203,10 @@ export class BaseServer<
   listen (listener: L, opts: O, callback: JSCallback<BaseServer<S, L, O>>): void
   listen (listener: L, opts?: O | null, callback?: JSCallback<BaseServer<S, L, O>> | null): void | Promise<BaseServer<S, L, O>>
   listen (listener: L, optsOrCallback?: O | JSCallback<BaseServer<S, L, O>> | null, callback?: Optional<JSCallback<BaseServer<S, L, O>>>): Promise<BaseServer<S, L, O>> | void {
+    if (internalServerSlots.get(this)!.hasAttachedServer) {
+      throw new Error('Cannot call `listen()` on a server attached with `setHTTP()` or `setServer()`. Call `listen()` on the attached server instead.')
+    }
+
     if (typeof optsOrCallback === 'function') {
       callback = optsOrCallback
       optsOrCallback = {} as O
@@ -284,6 +297,10 @@ export class BaseServer<
    * Allow for more complex modules to be added, those that have custom listens, or don't expose the actual listener
    * */
   protected setRawServer (server: S, emitErrors?: boolean): this {
+    if (internalServerSlots.get(this)!.isDefaultServer) {
+      throw new Error('Cannot attach a server to the default `networking.server`. Attach it to a server from `networking.createServer()` instead.')
+    }
+
     if (this.server != null || this.readyState !== STATES.disconnected) {
       throw new Error('Cannot call `setHTTP()` on a server that is already running.')
     }
@@ -294,6 +311,7 @@ export class BaseServer<
     }
 
     this.server = server
+    internalServerSlots.get(this)!.hasAttachedServer = true
     this.handleConnections()
 
     const onAttachedListenError = (err: Error) => {
