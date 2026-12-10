@@ -1,0 +1,16 @@
+{
+  "name": "networking-example-koa",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/index.ts",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@harrytwright/networking": "^1.0.0-beta.4",
+    "koa": "^3.3.0"
+  },
+  "devDependencies": {
+    "@types/koa": "^3.0.4"
+  }
+}

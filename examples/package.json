@@ -1,0 +1,17 @@
+{
+  "name": "networking-examples",
+  "private": true,
+  "description": "Runnable framework examples for @harrytwright/networking, driven by scripts/smoke-test",
+  "license": "ISC",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "typecheck": "pnpm --recursive --if-present run typecheck"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.0",
+    "typescript": "^5.9.3"
+  }
+}

@@ -1,0 +1,55 @@
+name: Examples
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'examples/**'
+      - 'lib/**'
+      - 'package.json'
+      - 'tsconfig.json'
+      - '.npmignore'
+      - 'scripts/smoke-test'
+      - '.github/workflows/examples.yml'
+  pull_request:
+    branches: [ main ]
+    paths:
+      - 'examples/**'
+      - 'lib/**'
+      - 'package.json'
+      - 'tsconfig.json'
+      - '.npmignore'
+      - 'scripts/smoke-test'
+      - '.github/workflows/examples.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  smoke-test:
+    name: smoke test (${{ matrix.example }})
+    strategy:
+      fail-fast: false
+      matrix:
+        example: [ fastify, koa, hono, websockets ]
+
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: examples/package.json
+          cache: true
+          cache_dependency_path: examples/pnpm-lock.yaml
+      - name: Use Node.js 22.x
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22.x
+          registry-url: https://registry.npmjs.org
+          cache: npm
+      - name: Install the root build tools (a private dev dependency needs the token)
+        run: npm ci --ignore-scripts
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - run: bash ./scripts/smoke-test ${{ matrix.example }}

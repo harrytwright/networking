@@ -16,3 +16,22 @@ updates:
     ignore:
       # TypeScript upgrades are done by hand, the compiler moves with ts-jest
       - dependency-name: typescript
+
+  - package-ecosystem: npm
+    directory: /examples
+    schedule:
+      interval: weekly
+    allow:
+      - dependency-name: fastify
+      - dependency-name: koa
+      - dependency-name: hono
+      - dependency-name: '@hono/node-server'
+      - dependency-name: ws
+    groups:
+      example-frameworks:
+        patterns:
+          - fastify
+          - koa
+          - hono
+          - '@hono/node-server'
+          - ws
