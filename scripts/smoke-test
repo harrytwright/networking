@@ -153,7 +153,7 @@ wait_for_exit () {
 step "Building and packing $package_name"
 (cd "$repo_root" && npm run build) || fail "npm run build failed"
 tarball_name="$(cd "$repo_root" && npm pack --json --ignore-scripts --pack-destination "$work_dir" \
-  | node -e 'let json = ""; process.stdin.on("data", chunk => { json += chunk }).on("end", () => console.log(JSON.parse(json)[0].filename))')" \
+  | node -e 'let json = ""; process.stdin.on("data", chunk => { json += chunk }).on("end", () => console.log(Object.values(JSON.parse(json))[0].filename))')" \
   || fail "npm pack failed"
 readonly tarball="$work_dir/$tarball_name"
 [[ -f "$tarball" ]] || fail "npm pack did not create $tarball"
