@@ -73,7 +73,6 @@
   "placeInternalsInOwningModule": true,
   "alwaysCreateEntryPointModule": false,
   "exclude": [
-    "lib/signal-watcher.ts",
     "lib/utils/create-port.ts",
     "lib/utils/emitter.ts",
     "lib/utils/logger.ts",

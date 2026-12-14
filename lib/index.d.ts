@@ -2,6 +2,7 @@ import type * as net from 'net'
 import { Networking as NetworkingClass, NetworkingOpts as NetworkingOptions } from './networking'
 import { TCPServer as TCPServerClass, HTTPServer as HTTPServerClass, States as StatesEnum, IServer } from './server'
 import { Closure as ClosureClass, ClosureFunction as ClosureCallback } from './utils/closure'
+import { SignalWatcher as SignalWatcherClass } from './signal-watcher'
 
 declare const networking: NetworkingClass & {
   Networking: typeof NetworkingClass
@@ -10,6 +11,7 @@ declare const networking: NetworkingClass & {
   States: typeof StatesEnum
   Closure: typeof ClosureClass
   default: typeof networking
+  SignalWatcher: typeof SignalWatcherClass
 }
 
 declare namespace networking {
@@ -20,6 +22,7 @@ declare namespace networking {
   type Closure = ClosureClass
   type NetworkingOpts = NetworkingOptions
   type ClosureFunction = ClosureCallback
+  type SignalWatcher = SignalWatcherClass
   interface Server<
     S extends net.Server = net.Server,
     L extends Function = () => {},
