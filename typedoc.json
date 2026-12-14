@@ -64,6 +64,7 @@
   "plugin": [
     "typedoc-plugin-missing-exports",
     "@boneskull/typedoc-plugin-mermaid",
+    "typedoc-material-theme",
     "./typedoc/hide-accessor-exports.mjs"
   ],
   "ignoredHighlightLanguages": [
