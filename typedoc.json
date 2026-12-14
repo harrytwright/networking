@@ -7,10 +7,17 @@
   "readme": "README.md",
   "out": "site",
   "projectDocuments": [
-    "docs/getting-started.md",
-    "docs/servers.md",
-    "docs/shutdown.md",
-    "docs/logging.md",
+    "docs/guides/getting-started.md",
+    "docs/concepts/shutdown.md",
+    "docs/concepts/attaching-servers.md",
+    "docs/recipes/logging.md",
+    "docs/recipes/fastify.md",
+    "docs/recipes/koa.md",
+    "docs/recipes/hono.md",
+    "docs/recipes/websockets.md",
+    "docs/recipes/testing-with-supertest.md",
+    "docs/recipes/framework-compatibility.md",
+    "docs/recipes/comparison-with-nestjs.md",
     "typedoc/changelog.md"
   ],
   "sort": [
@@ -20,6 +27,8 @@
   ],
   "groupOrder": [
     "Guides",
+    "Concepts",
+    "Recipes",
     "Releases",
     "*"
   ],

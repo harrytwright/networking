@@ -1,3 +1,4 @@
+// #region app
 import Koa from 'koa'
 import networking from '@harrytwright/networking'
 
@@ -7,10 +8,11 @@ const app = new Koa()
 app.use((context) => {
   context.body = { status: 'ok' }
 })
+// #endregion app
 
-// #region koa
+// #region listen
 networking.closure(() => { console.log('Closure ran') })
 
 await networking.listen(app.callback(), { port, host: '127.0.0.1' })
 console.log(`Listening on port ${port}`)
-// #endregion
+// #endregion listen
