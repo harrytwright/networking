@@ -1,3 +1,10 @@
+# [1.0.0-beta.7](https://github.com/harrytwright/networking/compare/v1.0.0-beta.6...v1.0.0-beta.7) (2026-12-15)
+
+### Features
+
+* Add `isShuttingDown` getter ([ff08e06](https://github.com/harrytwright/networking/commit/ff08e06c39320faaecc9b7be788d9cfe7265c6ce))
+* Add `removeClosure()` to drop a closure ([a324b0b](https://github.com/harrytwright/networking/commit/a324b0bb7ad63f78d5569a1b5a8d6f5e64d3c177))
+
 # [1.0.0-beta.6](https://github.com/harrytwright/networking/compare/v1.0.0-beta.5...v1.0.0-beta.6) (2026-12-15)
 
 ### Bug Fixes
