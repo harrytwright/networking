@@ -1,0 +1,58 @@
+name: Publish
+
+on:
+  push:
+    tags: [ 'v*' ]
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: ./.github/workflows/node.js.yml
+    with:
+      uploadArtifact: true
+    secrets: inherit
+  publish:
+    name: Publish ${{ github.ref_name }}
+    needs: [ ci ]
+
+    runs-on: ubuntu-latest
+
+    permissions:
+      id-token: write # Required for OIDC
+      contents: read
+
+    steps:
+      - name: Setup node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22.x
+          registry-url: https://registry.npmjs.org
+      - name: Update npm
+        run: npm install -g npm@11
+      - name: Download build
+        uses: actions/download-artifact@v8
+        with:
+          name: pack-ubuntu-latest-22.x
+      - name: Set npm dist-tag
+        id: dist-tag
+        run: |
+          TAGGED_VERSION="${GITHUB_REF_NAME#v}"
+          PACKAGE_VERSION="$(node -p "require('./package.json').version")"
+
+          if [ "$TAGGED_VERSION" != "$PACKAGE_VERSION" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match package.json version $PACKAGE_VERSION"
+            exit 1
+          fi
+
+          case "$PACKAGE_VERSION" in
+            *-*) PRERELEASE="${PACKAGE_VERSION#*-}"; DIST_TAG="${PRERELEASE%%.*}" ;;
+            *) DIST_TAG=latest ;;
+          esac
+
+          echo "DIST_TAG=$DIST_TAG" >> "$GITHUB_OUTPUT"
+      - name: Publish
+        run: npm publish --ignore-scripts --tag "$DIST_TAG"
+        env:
+          DIST_TAG: ${{ steps.dist-tag.outputs.DIST_TAG }}

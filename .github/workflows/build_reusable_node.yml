@@ -1,0 +1,85 @@
+---
+name: Build Reusable
+
+on:
+  workflow_call:
+    inputs:
+      afterBuild:
+        required: false
+        description: 'additional steps to run'
+        type: string
+      skipBuild:
+        required: false
+        description: 'whether to skip building npm run build'
+        type: string
+      uploadArtifact:
+        required: false
+        description: 'whether to upload the built package for publishing'
+        type: boolean
+      nodeVersion:
+        required: true
+        description: 'version of Node.js to use'
+        type: string
+      runsOn:
+        required: true
+        description: 'OS to be ran on'
+        type: string
+      stepName:
+        required: true
+        description: 'name of the step, to be used for the upload artifact unique key '
+        type: string
+    secrets:
+      NPM_TOKEN:
+        required: false
+        description: 'token used to install the private dev dependencies'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    outputs:
+      input_step_key: ${{ steps.var.outputs.input_step_key }}
+
+    runs-on: ${{ inputs.runsOn }}
+
+    steps:
+      - name: Normalize input step names into path key
+        uses: actions/github-script@v9
+        id: var
+        env:
+          STEP_NAME: ${{ inputs.stepName }}
+        with:
+          script: |
+            core.setOutput('input_step_key', process.env.STEP_NAME.toLowerCase().replaceAll(/[/.]/g, '-'));
+      - uses: actions/checkout@v7
+      - name: Use Node.js ${{ inputs.nodeVersion }}
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ inputs.nodeVersion }}
+          registry-url: https://registry.npmjs.org
+      - run: npm ci --ignore-scripts
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - name: Lint & Build
+        if: ${{ inputs.skipBuild != 'true' }}
+        run: |
+          npm run lint
+          npm run build --if-present
+      - name: Post Build
+        if: ${{ inputs.afterBuild != '' }}
+        env:
+          AFTER_BUILD: ${{ inputs.afterBuild }}
+        run: /bin/bash -eo pipefail -c "$AFTER_BUILD"
+      - name: Upload artifact
+        if: ${{ inputs.uploadArtifact == true }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: pack-${{ inputs.runsOn }}-${{ inputs.nodeVersion }}
+          path: |
+            ${{ github.workspace }}/build
+            ${{ github.workspace }}/package.json
+            ${{ github.workspace }}/README.md
+            ${{ github.workspace }}/CHANGELOG.md
+            ${{ github.workspace }}/LICENSE
+          if-no-files-found: error
