@@ -1,3 +1,14 @@
+# [1.0.0-beta.6](https://github.com/harrytwright/networking/compare/v1.0.0-beta.5...v1.0.0-beta.6) (2026-12-15)
+
+### Bug Fixes
+
+* Await closures when a server fails to close ([#56](https://github.com/harrytwright/networking/issues/56)) ([400f3ae](https://github.com/harrytwright/networking/commit/400f3aecda32fb26a7fb957bdf037cd628fcf137))
+
+### BREAKING CHANGES
+
+* `networking.close()` now fails with an `AggregateError`,
+  even for a single error. Read the original errors from `err.errors`.
+
 # [1.0.0-beta.5](https://github.com/harrytwright/networking/compare/v1.0.0-beta.4...v1.0.0-beta.5) (2026-12-15)
 
 ### Bug Fixes
