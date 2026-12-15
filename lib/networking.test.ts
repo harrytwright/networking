@@ -332,10 +332,39 @@ describe('Networking', function () {
       const close = jest.spyOn(server, 'close').mockImplementation(() => Promise.reject(error))
 
       try {
-        await expect(networking.close()).rejects.toBe(error)
+        await expect(networking.close()).rejects.toMatchObject({ errors: [error] })
       } finally {
         close.mockRestore()
         await server.close()
+      }
+    })
+
+    test('should wait for every server before rejecting with all close errors', async function () {
+      const networking = new Networking()
+      const listener: NetListener = (socket: net.Socket) => {}
+      const first = await networking.createServer(listener)
+      const second = await networking.createServer(listener)
+      const firstError = new Error('First server close failed')
+      const secondError = new Error('Second server close failed')
+      let rejectSecond!: (err: Error) => void
+      const closes = [
+        jest.spyOn(first, 'close').mockImplementation(() => Promise.reject(firstError)),
+        jest.spyOn(second, 'close').mockImplementation(() => new Promise<void>((_, reject) => { rejectSecond = reject }))
+      ]
+
+      try {
+        let settled = false
+        const closing = networking.close().finally(() => { settled = true })
+        closing.catch(() => {})
+
+        await new Promise(resolve => setImmediate(resolve))
+        expect(settled).toBe(false)
+
+        rejectSecond(secondError)
+        await expect(closing).rejects.toMatchObject({ errors: [firstError, secondError] })
+      } finally {
+        closes.forEach(close => close.mockRestore())
+        await Promise.all([first.close(), second.close()])
       }
     })
 
@@ -470,6 +499,28 @@ describe('Networking', function () {
       })
 
       expect(code).toEqual(0)
+    })
+
+    test('should wait for closures when a server fails to close', async function () {
+      networking = new Networking()
+      let closureFinished = false
+      networking.closure(done => {
+        setTimeout(() => {
+          closureFinished = true
+          done()
+        }, 250)
+      })
+      await networking.listen((req, res) => {})
+      await new Promise(resolve => networking.server.raw!.close(resolve))
+
+      const code = await new Promise<number>(resolve => {
+        const dryRun = (code: number) => resolve(code)
+        // @ts-expect-error dryRun is only available during testing
+        networking.shutdown('reason', dryRun)
+      })
+
+      expect(closureFinished).toBe(true)
+      expect(code).toEqual(1)
     })
 
     test('should shutdown manually', function (done) {

@@ -80,15 +80,15 @@ When calling this method, the following happens:
 2. Close registered servers and start pending closures in parallel
 3. Call `process.exit()` when cleanup settles or the deadline fires
 
-| Outcome                                                     | Exit code                         |
-|-------------------------------------------------------------|-----------------------------------|
-| Servers close and every closure passes                      | `0`                               |
-| A closure throws, rejects, calls `done(error)` or times out | `1`                               |
-| A running server fails to close                             | `1`, promptly after the rejection |
-| The hard deadline fires                                     | `1`                               |
+| Outcome                                                     | Exit code                            |
+|-------------------------------------------------------------|--------------------------------------|
+| Servers close and every closure passes                      | `0`                                  |
+| A closure throws, rejects, calls `done(error)` or times out | `1`                                  |
+| A running server fails to close                             | `1`, after closing all other servers |
+| The hard deadline fires                                     | `1`                                  |
 
-When a server closes unsuccessfully, shutdown can exit before pending closures finish. Otherwise, it waits for 
-server closing and closure results until the deadline. Unstarted and already-closed wrappers count as closed.
+Shutdown waits for every server and closure to settle, even when one fails, until the deadline. Unstarted and
+already-closed wrappers count as closed.
 
 A second call emits `process.emitWarning()` with the message `networking.shutdown` called multiple times and 
 starts no further cleanup. The guard belongs to the module, so all `Networking` instances share it. It never resets 
@@ -100,8 +100,9 @@ Maybe you just wish to close the servers without exiting, you can do so, by call
 close all registered servers in parallel, but without calling any closures. The signal watcher is still armed too.
 
 Networking skips wrappers without a raw server, including unstarted and already-closed wrappers.
-Calling `close()` on a fresh manager or calling it again after closing therefore resolves. Errors from closing a 
-running server still reject the promise or reach the callback.
+Calling `close()` on a fresh manager or calling it again after closing therefore resolves. If any running server
+fails to close, `close()` waits for the rest, then rejects or calls back with an `AggregateError`. The original
+errors are in its `errors` array.
 
 ## Closures
 
