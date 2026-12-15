@@ -79,6 +79,11 @@ export class Networking {
     return this.signalWatcher.isListening
   }
 
+  /** Whether the process is currently shutting down. */
+  get isShuttingDown (): boolean {
+    return isShuttingDown
+  }
+
   /** Create an HTTP server wrapper and configure signal handling without starting a listener. */
   constructor (opts: Partial<NetworkingOpts> = DEFAULT_NETWORKING_OPTS) {
     const options = withDefaults(DEFAULT_NETWORKING_OPTS, opts)
@@ -117,7 +122,7 @@ export class Networking {
 
   /** Remove a closure by the function it was registered with. Does nothing if that function is not registered. */
   removeClosure (fn: ClosureFunction): Networking {
-    if (isShuttingDown) {
+    if (this.isShuttingDown) {
       notice('networking:closure', 'unable to remove closure during shutdown')
       return this
     }
