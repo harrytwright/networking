@@ -176,6 +176,38 @@ describe('Networking', function () {
     })
   })
 
+  describe('.removeClosure()', function () {
+    const shutdown = (networking: Networking) => new Promise<number>(resolve => {
+      const dryRun = (code: number) => resolve(code)
+      // @ts-expect-error dryRun is only available during testing
+      networking.shutdown('reason', dryRun)
+    })
+
+    test('should not run a removed closure', async function () {
+      const networking = new Networking()
+      const removed = jest.fn(() => {})
+      const kept = jest.fn(() => {})
+      networking.closure(removed, 5000).closure(kept)
+
+      expect(networking.removeClosure(removed)).toBe(networking)
+      expect(networking.estimatedTimeout).toBe(networking.shutdownTimeout)
+      expect(await shutdown(networking)).toBe(0)
+
+      expect(removed).not.toHaveBeenCalled()
+      expect(kept).toHaveBeenCalledTimes(1)
+    })
+
+    test('should run a closure once with its latest timeout when registered again', async function () {
+      const networking = new Networking()
+      const closure = jest.fn(() => {})
+      networking.closure(closure, 5000).closure(closure, 4000)
+
+      expect(networking.estimatedTimeout).toBe(5000)
+      expect(await shutdown(networking)).toBe(0)
+      expect(closure).toHaveBeenCalledTimes(1)
+    })
+  })
+
   describe('.watchSignals()', function () {
     test('should start watching signals', function () {
       const networking = new Networking()

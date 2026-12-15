@@ -141,6 +141,27 @@ networking.closure(function (done) {
 networking.shutdown()
 ```
 
+### Removing closures
+
+Each function is registered once. Registering the same function again replaces the earlier registration, including its
+timeout.
+
+To remove a closure, pass the same function to `networking.removeClosure(fn)`. As with event listeners, you need to keep
+a reference to it, so an inline closure cannot be removed. Removing a function that is not registered does nothing.
+
+```typescript
+import networking from '@harrytwright/networking'
+
+const flushMetrics = () => {
+  console.log('Flushing metrics')
+}
+
+networking.closure(flushMetrics, 2000)
+networking.removeClosure(flushMetrics)
+```
+
+Once shutdown has started, `removeClosure()` logs a notice and leaves the closure in place.
+
 ### Setting closure timeouts
 
 Each closure gets `1000` ms by default. You can pass its timeout as the second `closure()` argument. A timeout of 
