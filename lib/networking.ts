@@ -221,7 +221,12 @@ export class Networking {
     }
 
     return promiseOrCallback((cb) => {
-      Promise.all(this.servers.map(close)).then(() => cb(null)).catch(err => cb(err))
+      Promise.allSettled(this.servers.map(close)).then((results) => {
+        const errors = results.flatMap(r => r.status === 'rejected' ? [r.reason] : [])
+        if (errors.length > 0)
+          throw new AggregateError(errors, 'One or more servers failed to close')
+        cb(null)
+      }).catch((err) => cb(err))
     }, callback as JSCallback<void>)
   }
 
@@ -291,15 +296,22 @@ export class Networking {
       })
     }, timeout)
 
+    // Only close can throw - So moved here to keep below as `all` where the catch is handled
+    // earlier and errors logged. Not often will this hit, but good to have here
+    const handleClosing = this.close().catch((reason) => {
+      error('networking:shutdown', 'Failure on closing %s', reason)
+      failed = true
+
+      const errors = reason instanceof AggregateError ? reason.errors : [reason]
+      errors.forEach((err) => error('networking:shutdown', err))
+    })
+
     // run them parallel
     // or we'll hit the timeout
-    Promise.all([this.close(), closure()]).then(([,results]) => {
+    Promise.all([handleClosing, closure()]).then(([,results]) => {
       const errored = results.filter(result => result.status === 'rejected') as PromiseRejectedResult[]
-      failed = errored.length > 0
-      failed && error('networking:shutdown', { closures: errored }, '%d closures failed', errored.length)
-    }).catch((err) => {
-      error('networking:shutdown', 'failure on exit: %s', err.message)
-      failed = true
+      failed = failed || errored.length > 0
+      errored.length > 0 && error('networking:shutdown', { closures: errored }, '%d closures failed', errored.length)
     }).then(() => {
       clearTimeout(timer)
 
