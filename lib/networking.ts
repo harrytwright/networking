@@ -46,7 +46,7 @@ export class Networking {
 
   private readonly servers: Server[]
 
-  private readonly closures: Closure[]
+  private readonly closures: Map<ClosureFunction, Closure>
 
   private readonly signalWatcher: SignalWatcher
 
@@ -63,7 +63,7 @@ export class Networking {
   get estimatedTimeout (): number {
     let longestPendingClosureTimeout = 0
 
-    for (const closure of this.closures) {
+    for (const closure of this.closures.values()) {
       if (!closure.hasRan() && closure.timeout() > 0) {
         longestPendingClosureTimeout = Math.max(longestPendingClosureTimeout, closure.timeout())
       }
@@ -84,7 +84,7 @@ export class Networking {
     const options = withDefaults(DEFAULT_NETWORKING_OPTS, opts)
 
     this.servers = []
-    this.closures = []
+    this.closures = new Map()
 
     this.signalWatcher = new SignalWatcher({
       signals: options.signals,
@@ -96,7 +96,10 @@ export class Networking {
     markAsDefaultServer(this.createServer())
   }
 
-  /** Register a shutdown closure with an optional timeout in milliseconds; zero disables its timer. */
+  /**
+   * Register a shutdown closure with an optional timeout in milliseconds; zero disables its timer.
+   * Registering the same function again replaces its earlier registration, including the timeout.
+   * */
   closure (fn: ClosureFunction, timeout?: number): Networking {
     const closure = new Closure(fn)
 
@@ -108,7 +111,22 @@ export class Networking {
       closure.timeout(timeout)
     }
 
-    this.closures.push(closure)
+    this.closures.set(fn, closure)
+    return this
+  }
+
+  /** Remove a closure by the function it was registered with. Does nothing if that function is not registered. */
+  removeClosure (fn: ClosureFunction): Networking {
+    if (isShuttingDown) {
+      notice('networking:closure', 'unable to remove closure during shutdown')
+      return this
+    }
+
+    if (!this.closures.has(fn))
+      return this
+
+    this.closures.delete(fn)
+
     return this
   }
 
@@ -265,7 +283,7 @@ export class Networking {
 
     const closure = async () => {
       // Since closure gets called twice, only run those that haven't been run yet
-      const closures = this.closures.filter((closure) => !closure.hasRan())
+      const closures = [...this.closures.values()].filter((closure) => !closure.hasRan())
       verbose('networking:shutdown:closure', { queue: closures.length }, 'calling shutdown queue: %d', closures.length)
 
       // Maybe all settled here, so we can log all the errors in aggregation
